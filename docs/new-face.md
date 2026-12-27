@@ -67,6 +67,7 @@ Simple characters are drawn with circles, lines and polygons. For pictures, put 
 | `actions` | Each action with one English sentence about what one sees. Muse picks by this sentence and never sees the picture. The first action is how the character is when nothing happens |
 | `gestures` | An action for each of `greet`, `tease`, `celebrate`, `relax` and `leave`. Five different ones |
 | `text`, `choice` | The most characters in a line and in an answer: 20 to 32, and 3 to 12. Raise them only when the longest ones fit on the smallest watch |
+| `letters` | Optional. Longer limits for words without any Chinese, Japanese, Korean or emoji, such as `{"text": 32, "choice": 8}`. Add it only when the longest ones fit on the smallest watch |
 
 Run `python3 tests/quick.py` after every change. It stops when the two files name different actions, or when the tool for Muse would refuse the entry.
 

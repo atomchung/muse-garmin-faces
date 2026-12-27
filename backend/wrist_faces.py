@@ -687,6 +687,8 @@ def compact(faces, fields=None):
         turn['supports'] = dict(text=face['text'], choice=face['choice'], expressions=can['expressions'],
                                 actions=list(can['actions']), vibes=list(vibes(can, face)), looks=list(can['looks']),
                                 reactions=list(face.get('gestures', {})) if seen['canReact'] else [])
+        if 'letters' in face:
+            turn['supports']['letters'] = letters_note(face)
         return turn
     change = check_bond(fields['bond'], fields.get('choices')) if 'bond' in fields else {}
     for key, limit in [('note',NOTE_LIMIT), ('summary',SUMMARY_LIMIT)]:
