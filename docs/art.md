@@ -1,4 +1,4 @@
-# About the art · 角色图说明 · 角色圖說明
+# About the art
 
 The capybara Lulu in `watchface/resources/images/`, `docs/watch.jpg` and `docs/question*.jpg`, and Jolly in `jolly/watchface/resources*/` and `docs/jolly*.jpg`, are fan art, made without permission from the owners of the characters. Jolly is a character of Meta's Muse, and its pictures are rendered from a fan-made 3D model.
 
