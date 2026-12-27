@@ -100,7 +100,7 @@ Write every watch line, choice and reply in the language the user asked you to u
 
 ## Update
 
-Run `git pull --ff-only` in the checkout and read this file again. The hook stays as it is. If there is no schedule and the user has not declined one, ask as in step 9 of section 2, and make it as in step 10 if they agree. If there is a new version of the watch face, give the user the new link and put it on the watch as in section 1. The pairing stays, so no new digits are needed.
+The hook fetches this repository once a day, updates the checkout by itself and tells you when this file changed. Changed files or local commits stop it, and it says so once. To update now, run `git pull --ff-only` in the checkout and read this file again. The hook stays as it is. If there is no schedule and the user has not declined one, ask as in step 9 of section 2, and make it as in step 10 if they agree. If there is a new version of the watch face, give the user the new link and put it on the watch as in section 1. The pairing stays, so no new digits are needed.
 
 ## Remove
 
