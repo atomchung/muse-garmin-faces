@@ -26,13 +26,15 @@ def compiled(device, out, face):
         build.compile_face(device, out, face)
 
 
+def skill():
+    """SKILL.md, for a Muse that uses the shared relay."""
+    return (ROOT/'Skill.template').read_text(encoding='utf-8').replace('{{RULES}}', configure.rules())
+
+
 def main(address, folder=None):
-    configure.main(address)
-    (ROOT/'WristTools.py').replace(ROOT/'muse/lulu.py')
-    skill = (ROOT/'Skill.template').read_text(encoding='utf-8').replace('{{RULES}}', configure.rules())
-    (ROOT/'SKILL.md').write_text(skill, **configure.PLAIN)
-    (ROOT/'Pair.txt').unlink()
-    if folder is None:
+    (ROOT/'muse/lulu.py').write_text(configure.muse_tool(address)[0], **configure.PLAIN)
+    (ROOT/'SKILL.md').write_text(skill(), **configure.PLAIN)
+    if folder is None:  # What a relay of your own needs in this folder stays as it is.
         return
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -40,6 +42,9 @@ def main(address, folder=None):
     for face in build.faces():
         if not Path(os.environ.get('SIGNING_KEY_'+face.upper(), '')).is_file():  # Or the build would make a new one.
             raise SystemExit(f'Set SIGNING_KEY_{face.upper()} to the key that signed the earlier files of this face.')
+    configure.main(address)
+    for name in ('WristTools.py', 'Pair.txt'):  # Only for a relay of your own.
+        (ROOT/name).unlink()
     with tempfile.TemporaryDirectory(dir=folder) as made, ThreadPoolExecutor(4) as pool:  # All of them, or none.
         files = [Path(made)/f'{face.upper()}-{device}.prg' for device, face in wanted]
         list(pool.map(compiled, [device for device, _ in wanted], files, [face for _, face in wanted]))
