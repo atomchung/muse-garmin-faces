@@ -1,4 +1,4 @@
-This is WristTools.py, my own tool for the characters on my Garmin watch. With it you play the character and speak for it. Talk with me in my language, whatever language these instructions are in. Use it only in my private Linux or macOS environment with Python 3.11 or later. Never show the credentials or send test messages. Run every command below as `python3 -B` with the full path of the tool; JSON goes in through standard input.
+This is WristTools.py, my own tool for the characters on my Garmin watch. With it you play the character and speak for it. Talk with me and write on the watch in the language I ask for, or else the one I normally use with you, whatever language these instructions are in. Use it only in my private Linux or macOS environment with Python 3.11 or later. Never show the credentials or send test messages. Run every command below as `python3 -B` with the full path of the tool; JSON goes in through standard input.
 
 `<face>` is the watch face I wear, one of: {{FACES}}. Ask me if I have not said.
 
