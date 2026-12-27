@@ -59,6 +59,8 @@ VIBES = {'wink-main': dict(
     curious=('Follows bubbles and whatever drifts by.', 'seek/surprised approach/raise_brow rest/sleepy', 'approach/raise_brow dash/laugh seek/smile'))}
 VIBE_LASTS, VIBE_POSE = 21600, 5400  # All poses together, and each but the last.
 COMMON_LIMITS = dict(text=20, choice=3, count=2)  # What every face has room for.
+WIDE = 0x2100  # From here on useDeviceFont in WristText.mc takes the font of the watch: Chinese, Japanese, Korean, symbols.
+REPLY_LIMIT = 24  # replyLine in WristInteraction.mc drops a longer one.
 
 # One face, as plain data. A new face puts its own in the client module as FACE; see docs/new-face.md.
 # moods is always True: the watch holds a lasting mood and a newer message replaces the open one.
@@ -73,8 +75,13 @@ WINK = dict(
         celebrate=dict(action='play', expression='laugh'),
         relax=dict(action='rest', expression='sleepy'),
         leave=dict(action='retreat', expression='eyeroll')))
-FACE_KEYS = set(WINK)
+FACE_KEYS = set(WINK) | {'letters'}
 NAME = re.compile('[a-z][a-z0-9_]{0,31}')
+
+
+def alphabetic(text):
+    """Whether these are narrow letters only, so that more of them fit where a face says so in its letters."""
+    return isinstance(text, str) and all(ord(c) < WIDE for c in text)
 
 
 def check_face(face):
@@ -87,6 +94,8 @@ def check_face(face):
         return (not set(face)-FACE_KEYS and re.fullmatch('[A-Z][A-Za-z]{0,23}', face['target'])
                 and re.fullmatch('[a-z][a-z0-9-]{0,40}-main', face['ref'])
                 and all(type(face[k]) is int and COMMON_LIMITS[k] <= face[k] <= RELAY_LIMITS[k] for k in ('text', 'choice'))
+                and ('letters' not in face or set(face['letters']) == {'text', 'choice'} and all(
+                    type(n) is int and face[k] <= n <= RELAY_LIMITS[k] for k, n in face['letters'].items()))
                 and face.get('more', 0) in (0, RELAY_LIMITS['more']) and 0 <= face.get('hold', 0) <= HOLD_LIMIT
                 and actions and names(actions) and names(expressions)
                 and all(names(face.get(k, ())) for k in ('looks', 'sights'))
@@ -121,8 +130,15 @@ def display_profile(face):
     return dict(device=face.get('device', 'fr57047mm'), textWidthPx=face.get('textWidthPx', 300),
                 choiceWidthPx=face.get('choiceWidthPx', 76), textLines=2, choiceLines=2,
                 toolLimits=dict(text=face['text'], choice=face['choice'], count=2,
-                                more=face.get('more', 0), hold=face.get('hold', 0)),
+                                more=face.get('more', 0), hold=face.get('hold', 0),
+                                **({'letters': dict(face['letters'])} if 'letters' in face else {})),
                 standardRelayLimits=RELAY_LIMITS.copy(), replyDepth=int(face.get('replies', False)))
+
+
+def letters_note(face):
+    """What Muse has to know about the letters of this face, in one sentence."""
+    return ('Words without any Chinese, Japanese, Korean or emoji may be longer: text up to {} characters, each choice {}, each reply {}.'
+            .format(face['letters']['text'], face['letters']['choice'], max(face['text'], min(face['letters']['text'], REPLY_LIMIT))))
 
 
 def abilities(level, face=WINK):
@@ -178,19 +194,21 @@ def is_sealed(text):
 
 def dialogue(fields, limits, reply_limit=0, op=None):
     """Return only dialogue fields. Choice order also indexes optional local lines."""
-    def valid(value, maximum):
-        return (isinstance(value, str) and 0 < len(value) <= maximum
+    letters = limits.get('letters', {})
+
+    def valid(value, maximum, narrow=0):
+        return (isinstance(value, str) and 0 < len(value) <= (max(maximum, narrow) if alphabetic(value) else maximum)
                 and value.strip() == value and value.isprintable())
 
     message = {k: fields[k] for k in ('text', 'more', 'choices', 'replies', 'reactions') if k in fields}
     if is_sealed(message.get('text')):  # Only the tool and the watch can read it, so the tool has checked the words.
         if message.keys() & {'more', 'replies'} or message.get('choices', ['1', '2']) != ['1', '2']:
             raise ValueError('invalid_sealed')
-        limits, reply_limit = dict(limits, text=SEALED_LIMIT, choice=1), reply_limit or 1
+        limits, letters, reply_limit = dict(limits, text=SEALED_LIMIT, choice=1), {}, reply_limit or 1
     if 'choices' in message and 'text' not in message:
         raise ValueError('question_requires_text')
     if 'text' in message or op in ('say', 'ask'):
-        if op == 'act' or not valid(message.get('text'), limits['text']):
+        if op == 'act' or not valid(message.get('text'), limits['text'], letters.get('text', 0)):
             raise ValueError('invalid_text')
     if 'more' in message:  # Read on the watch by holding the bubble. Zero where a face has no such page.
         if 'text' not in message or not limits.get('more') or not valid(message['more'], limits['more']):
@@ -199,14 +217,14 @@ def dialogue(fields, limits, reply_limit=0, op=None):
         choices = message.get('choices')
         # A line has none and a question two, on every face.
         if (op in ('act', 'say') or not isinstance(choices, list) or len(choices) != 2
-                or not all(valid(c, limits['choice']) for c in choices)
+                or not all(valid(c, limits['choice'], letters.get('choice', 0)) for c in choices)
                 or len({c.lower() for c in choices}) != len(choices)):
             raise ValueError('invalid_choices')
     if 'replies' in message:
         lines = message['replies']
         if ('choices' not in message or not reply_limit or not isinstance(lines, list)
                 or len(lines) != len(message['choices']) or not any(lines)
-                or not all(line is None or valid(line, reply_limit) for line in lines)):
+                or not all(line is None or valid(line, reply_limit, min(letters.get('text', 0), REPLY_LIMIT)) for line in lines)):
             raise ValueError('invalid_replies')
     if 'reactions' in message:
         gestures = message['reactions']

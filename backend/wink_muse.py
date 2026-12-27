@@ -2,7 +2,8 @@
 
 REF = 'lulu-main'
 FACE = dict(
-    target='Lulu', ref=REF, label='水豚嚕嚕', moods=True, text=20, choice=3, replies=True, more=90, hold=8,
+    target='Lulu', ref=REF, label='水豚嚕嚕', moods=True, text=20, choice=3, letters=dict(text=32, choice=8),
+    replies=True, more=90, hold=8,
     # Lulu plays each one once and sits down again, also when the mood goes on all day.
     actions=dict(sit='Sits and dozes, blinks, tilts its head and sways. The everyday pose.',
                  walk='Takes small steady steps, then sits down again.',

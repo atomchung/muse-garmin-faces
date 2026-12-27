@@ -31,6 +31,9 @@ const whole=(v,min,max)=>Number.isInteger(v)&&v>=min&&v<=max
 const only=(o,keys)=>Object.keys(o).every(k=>keys.includes(k))
 const stable=v=>JSON.stringify(v,(k,x)=>plain(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,x[k]])):x)
 const line=(v,max)=>typeof v==='string'&&v.length>0&&v.trim()===v&&[...v].length<=max&&!/[\p{C}\p{Z}]/u.test(v.replaceAll(' ',''))
+// As in python/wrist_core.py: more narrow letters fit than Chinese, Japanese and Korean, where a face says so in its letters.
+const REPLY_LIMIT=24
+const room=(face,key,v)=>face.letters&&!/[\u{2100}-\u{10FFFF}]/u.test(v)?face.letters[key]:face[key]
 const name=v=>typeof v==='string'&&/^[A-Za-z0-9_:-]{1,80}$/.test(v)
 
 /** Only what this watch can show. A name or feature the face learned later needs the level in face.since. */
@@ -45,11 +48,11 @@ function dialogue({face},body){
  const {text,more,choices,replies,reactions}=body, lines=face.replies?face.text:0
  const beside=(rows,ok)=>choices&&lines&&Array.isArray(rows)&&rows.length===choices.length&&rows.some(Boolean)&&rows.every(x=>x===null||ok(x))
  if(has(body,'choices')&&!has(body,'text'))fail(422,'question_requires_text')
- if(has(body,'text')&&!line(text,face.text))fail(422,'invalid_text')
+ if(has(body,'text')&&!line(text,room(face,'text',text)))fail(422,'invalid_text')
  if(has(body,'more')&&!(has(body,'text')&&line(more,90)))fail(422,'invalid_more')
  if(has(body,'choices')&&!(Array.isArray(choices)&&choices.length===2
-  &&choices.every(x=>line(x,face.choice))&&new Set(choices.map(x=>x.toLowerCase())).size===choices.length))fail(422,'invalid_choices')
- if(has(body,'replies')&&!beside(replies,x=>line(x,lines)))fail(422,'invalid_replies')
+  &&choices.every(x=>line(x,room(face,'choice',x)))&&new Set(choices.map(x=>x.toLowerCase())).size===choices.length))fail(422,'invalid_choices')
+ if(has(body,'replies')&&!beside(replies,x=>line(x,Math.max(lines,Math.min(room(face,'text',x),REPLY_LIMIT)))))fail(422,'invalid_replies')
  if(has(body,'reactions')&&!beside(reactions,x=>REACTIONS.includes(x)))fail(422,'invalid_reactions')
 }
 /** Lines for the time when the assistant sleeps: each a say or an ask without a longer note, `after` seconds from the message. */

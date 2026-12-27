@@ -43,7 +43,7 @@ STATUS_HINTS = {401: HINTS['unauthorized'], 404: 'Run turn; that item or route d
                 409: 'The relay state changed. Run turn before writing again.', 410: 'That item is gone. Run turn.',
                 422: 'The relay rejected the content. Compare it with the options from turn.',
                 429: HINTS['question_frequency_limit'], 503: HINTS['storage_unavailable']}
-from wrist_core import PLAYED, VIBES, vibes, message_due, PROTOCOL, COMMON_LIMITS, WRITE, SPOKEN, CHECK_GAP, MESSAGE_GAP, MOOD_AHEAD, MOOD_FRESH, MOOD_MARGIN, LATER_FIRST, LATER_LAST, LATER_LIMIT, LATER_PLAN, LATER_STEP, LEVEL, face_of, pair_keys, abilities, unsupported, check_hold, check_later, available_gestures, next_step, next_reason, required_action, satisfies, MOOD_MINIMUM, resolve_gesture, stage_seconds, display_profile, dialogue, greeting_offer, quiet_window, in_quiet
+from wrist_core import PLAYED, VIBES, vibes, message_due, PROTOCOL, COMMON_LIMITS, WRITE, SPOKEN, CHECK_GAP, MESSAGE_GAP, MOOD_AHEAD, MOOD_FRESH, MOOD_MARGIN, LATER_FIRST, LATER_LAST, LATER_LIMIT, LATER_PLAN, LATER_STEP, LEVEL, REPLY_LIMIT, face_of, pair_keys, abilities, unsupported, check_hold, check_later, available_gestures, next_step, next_reason, required_action, satisfies, MOOD_MINIMUM, resolve_gesture, stage_seconds, display_profile, letters_note, dialogue, greeting_offer, quiet_window, in_quiet
 
 
 def require(ok, message):
@@ -81,6 +81,8 @@ def profile():
     face=face_data()
     target,display=face['target'],display_profile(face)
     limits='{text} characters, choices up to {choice} each'.format(**display['toolLimits'])
+    if 'letters' in face:
+        limits+='. '+letters_note(face)
     pose='/'.join(sorted(pair_keys(face),reverse=True))
     advanced=dict(stages='act only, 1..6 explicit {}/duration, total <=86400s, plays in order'.format(pose),
                   duration='1..86400 seconds; allowed while a message is open',
@@ -519,8 +521,9 @@ def options(can, required=None):
     names='<one of: {}>'.format
     gestures=list(available_gestures(face,current['activities']))
     rid='<new unique requestId>'
-    text='<text up to {} characters>'.format(limits['text'])
-    pick='<up to {} characters>'.format(limits['choice'])
+    more=limits.get('letters')
+    text='<text up to {} characters{}>'.format(limits['text'],', or {} letters'.format(more['text']) if more else '')
+    pick='<up to {} characters{}>'.format(limits['choice'],', or {} letters'.format(more['choice']) if more else '')
     talk=dict(requestId=rid,**({'turn':can['turn']} if 'turn' in can else {}),text=text)
     out=dict(say=dict(json=talk.copy()),
              ask=dict(json=dict(talk,choices=[pick,pick]),
@@ -536,7 +539,8 @@ def options(can, required=None):
     if current['display']['replyDepth'] and (can['replies'] or can['reactions']):
         extra={}
         if can['replies']:
-            extra['replies']=['<line shown after choice 1, or null>','<line shown after choice 2, or null>']
+            size=' (up to {} letters)'.format(min(more['text'],REPLY_LIMIT)) if more else ''
+            extra['replies']=['<line shown after choice {}{}, or null>'.format(n,size) for n in (1,2)]
         if can['reactions']:
             extra['reactions']=['<after choice {}, one of: {}, or null>'.format(n,', '.join(gestures)) for n in (1,2)]
         out['ask_with_follow_up']=dict(json=dict(out['ask']['json'],**extra),

@@ -8,6 +8,10 @@ export const faces={
    "moods": true,
    "text": 20,
    "choice": 3,
+   "letters": {
+    "text": 32,
+    "choice": 8
+   },
    "replies": true,
    "more": 90,
    "hold": 8,
@@ -50,6 +54,10 @@ export const faces={
    "moods": true,
    "text": 20,
    "choice": 3,
+   "letters": {
+    "text": 32,
+    "choice": 8
+   },
    "textWidthPx": 324,
    "choiceWidthPx": 76,
    "replies": true,

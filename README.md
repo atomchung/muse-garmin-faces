@@ -46,7 +46,7 @@ To remove it, ask Muse to delete everything of Jolly's (or Lulu's), then take th
 
 ## Good to know
 
-- **Languages.** The watch's own lines are in English, Simplified or Traditional Chinese. Muse speaks yours. For Chinese, Japanese, Korean or Thai, set the watch to that language, or you may see empty boxes. A line has at most 20 characters and an answer at most 3, in every language.
+- **Languages.** The watch's own lines are in English, Simplified or Traditional Chinese. Muse speaks yours. For Chinese, Japanese, Korean or Thai, set the watch to that language, or you may see empty boxes. A line has at most 32 characters and an answer at most 8. With any Chinese, Japanese, Korean or emoji in it, 20 and 3.
 - **Early.** Jolly 0.11.3 and Lulu 0.4.0. Worn only on a Forerunner 570 47 mm. The other watches compile and are untested on a wrist.
 - **Privacy.** The watch sends your answers, when a message was shown or read, and when you greet or hold the character. Steps, heart rate and battery never leave it. With the demo, the author could technically read what is said, so keep sensitive things off the watch. Messages stay until you ask Muse to delete them, and in database backups up to 30 days longer. Muse also keeps its own copy.
 - **Stuck?** [Open an issue](https://github.com/atomchung/muse-garmin-faces/issues) with your watch, the step and what you see. Leave out the six digits.
