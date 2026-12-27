@@ -7,6 +7,8 @@ them, so a new face needs no new tool.
 from http.client import HTTPException
 import contextlib
 import io
+import re
+import subprocess
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -26,6 +28,15 @@ FACTS_SHOWN = 12
 FACTS_KEPT = 200
 JOKES_KEPT = 3
 ARC_LASTS = 172800  # Seconds for one story between Muse and the user.
+# A wearer installs by cloning one of these. Only such a checkout, on main, updates itself: a fork, a relay of one's
+# own and a checkout that is being worked on are left alone.
+PUBLISHED = re.compile(r'(https://github\.com/|git@github\.com:|ssh://git@github\.com/)atomchung/(sidepal-muse-garmin|muse-garmin-faces)(\.git)?/?')
+INSTALL = Path(__file__).resolve().parents[1]
+UPDATE_EVERY = 86400
+UPDATE_RETRY = 3600  # After a fetch that failed.
+FETCHED = 'refs/self-update'  # A ref of its own: FETCH_HEAD is whatever anybody fetched last.
+UPDATED = 'The instructions have changed. Read {} again and go by the new version from now on. Nothing to tell the user.'
+EDITED = 'Tell the user once, in the chat, that files in {} were changed on this computer, so it no longer updates itself. Do not undo the changes without their yes.'
 EVENING = 18       # Facts from yesterday count from this hour, so the first turn of a day knows how the last one ended.
 FACE_HINTS = {
     'No face is paired here': 'Ask the user to hold the watch face and scan its QR code, or to give you the six digits on it, and which face it is. Then run pair <face>.',
@@ -283,6 +294,47 @@ def entries():
         except OFFLINE:
             continue  # Written by another version. Adding the face again repairs it.
     return found
+
+
+def git(*arguments):
+    return subprocess.run(['git', '-C', str(INSTALL), *arguments], check=True, capture_output=True, text=True, timeout=30,
+                          stdin=subprocess.DEVNULL, env=dict(os.environ, GIT_TERMINAL_PROMPT='0')).stdout.strip()
+
+
+def self_update(now=None):
+    """Bring this install to the published code, once a day. Nothing here may stop the hook: without git, without a
+    network or with history that does not follow, the tool stays as it is."""
+    now = int(time.time()) if now is None else now
+    state = stored(ROOT/'update.json')
+    if now < state.get('next', 0):
+        return
+    try:
+        if not (INSTALL/'.git').exists() or not PUBLISHED.fullmatch(git('remote', 'get-url', 'origin')) \
+                or git('rev-parse', '--abbrev-ref', 'HEAD') != 'main':
+            return
+        edited = bool(git('status', '--porcelain', '--untracked-files=no'))
+        if not edited:
+            git('fetch', '--quiet', 'origin', '+refs/heads/main:'+FETCHED)
+            head, published = git('rev-parse', 'HEAD'), git('rev-parse', FETCHED)
+            edited = git('merge-base', head, published) != head  # Commits of its own cannot take the published ones.
+        if not edited:
+            # Kept before the merge: a run that stops half-way still tells of the change next time.
+            state.setdefault('base', head)
+            write_file(ROOT/'update.json', json.dumps(state))
+            git('merge', '--quiet', '--ff-only', published)
+            if git('diff', '--name-only', state['base'], published, '--', 'SKILL.md'):
+                state['changed'] = published[:12]
+            state['base'] = published
+        state.update(next=now+UPDATE_EVERY, edited=edited)
+    except (OSError, subprocess.SubprocessError):
+        state['next'] = now+UPDATE_RETRY
+    write_file(ROOT/'update.json', json.dumps(state))
+
+
+def update_events():
+    state = stored(ROOT/'update.json')
+    return (['instructions:{}:updated'.format(state['changed'])] if state.get('changed') else []) \
+        + (['install:edited'] if state.get('edited') else [])
 
 
 def add(url):
@@ -565,6 +617,7 @@ class Faces:
         events = [name+':pairing_expired' for name in self.expired]
         if self.unreachable():
             events.append('relay:unreachable')
+        events += update_events()
         if len(self.expired) == len(self.paired):
             return self.signal(events)
         events += [name+':'+key for name, rows in self.rows.items() if name != self.active for key in kit.answered(rows)]
@@ -579,9 +632,10 @@ class Faces:
     def signal(self, events, attended=False):
         """The events not signalled before, with what to do about each kind."""
         fresh = self.kits[self.paired[0]].fresh_events(ROOT/'hook-signalled.json', sorted(events), self.missing, attended)
-        steps = [text for ending, text in SPOKEN_ALOUD
+        said = SPOKEN_ALOUD+((':updated', UPDATED.format(INSTALL/'SKILL.md')), (':edited', EDITED.format(INSTALL)))
+        steps = [text for ending, text in said
                  if any(event.endswith(ending) for event in fresh)]
-        if any(not event.endswith(tuple(ending for ending, _ in SPOKEN_ALOUD)) for event in fresh):
+        if any(not event.endswith(tuple(ending for ending, _ in said)) for event in fresh):
             steps.append('Run turn and follow its steps.')
         return dict(wake=fresh, next=' '.join(steps)) if fresh else None
 
@@ -796,6 +850,8 @@ if __name__ == '__main__':
     os.umask(0o077)
     try:
         ROOT.mkdir(parents=True, exist_ok=True)
+        if sys.argv[1:] == ['hook']:
+            self_update()  # Outside the lock: a slow network must not hold back another chat.
         with (ROOT/'lock').open('a') as lock:
             fcntl.flock(lock, fcntl.LOCK_EX)
             result = route(sys.argv[1:])

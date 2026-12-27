@@ -47,6 +47,8 @@ Copies: the maintainer replaces `watchface/`, `jolly/watchface/`, `backend/`, an
 
 When a text changes in one README, change it in all three.
 
+Installed tools update themselves from `main` once a day: what is merged must work with the watch faces and relays that people already have.
+
 Check before you finish:
 
 ```sh
