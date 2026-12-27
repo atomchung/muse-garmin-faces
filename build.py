@@ -99,7 +99,7 @@ def compile_face(device, out, face='lulu'):
     if face not in faces():
         raise SystemExit(f'There is no {face} here, only '+' and '.join(faces()))
     if device not in devices(face):
-        raise SystemExit(f'{face.capitalize()} does not support {device}. See the list in README.md.')
+        raise SystemExit(f'{face.capitalize()} does not support {device}. See docs/watches.md.')
     if not (faces()[face]/'source/Config.mc').is_file():
         raise SystemExit('No relay yet. Run deploy.py first.')
     if not (CIQ/'current-sdk.cfg').is_file():
@@ -124,6 +124,9 @@ def compile_face(device, out, face='lulu'):
 def main(device='fr57047mm', face='lulu'):
     compile_face(device, ROOT/f'{face.upper()}.PRG', face)
     print(f'{face.upper()}.PRG is ready for {device}.')
+    source = faces()[face]/'source/Face.mc'
+    if source.is_file() and 'const PREVIEW=true;' in source.read_text(encoding='utf-8'):
+        print('PREVIEW is on in Face.mc: this file is for the simulator, not for a watch.')
 
 
 if __name__ == '__main__':

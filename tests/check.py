@@ -1,4 +1,4 @@
-"""Check the setup on this computer without a Cloudflare account, Garmin's tools or a watch.
+"""Check the setup on this computer without a Cloudflare account, Garmin's tools or a watch. Runs quick.py first.
 
   python3 -X utf8 tests/check.py
 
@@ -9,6 +9,7 @@ from hashlib import sha256
 from importlib import reload
 import json
 import os
+import re
 from pathlib import Path
 import secrets
 from shutil import copytree, ignore_patterns, which
@@ -20,6 +21,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 HOME = Path(__file__).resolve().parents[1]
+NEW = 'Testface'  # The character that this check makes. A clone may have others, such as the Cactus of docs/new-face.md.
 FAKE = '''package com.garmin.monkeybrains;
 public class Monkeybrains { public static void main(String[] a) throws Exception {
   String out = null, jungle = null, key = null;
@@ -86,6 +88,12 @@ def deploying(deploy, build, root):
     assert sha256(tool).hexdigest() in letter and b'\r' not in tool
     for face, folder in build.faces().items():
         assert f'lulu-relay.someone.workers.dev/{face}"' in (folder/'source/Config.mc').read_text(encoding='utf-8')
+    import release
+    mine = [root/'WristTools.py', root/'Pair.txt', *(folder/'source/Config.mc' for folder in build.faces().values())]
+    before = [file.read_bytes() for file in mine]
+    release.main('https://everyone.example.com')  # As after a change to a guide. The files for your own relay stay.
+    assert before == [file.read_bytes() for file in mine]
+    assert 'https://everyone.example.com' in (root/'muse/lulu.py').read_text(encoding='utf-8')
 
 
 def building(build, root):
@@ -113,7 +121,53 @@ def building(build, root):
     (ciq/'Devices/fr265s').mkdir()
     build.main('fr265s', 'jolly')
     assert (root/'JOLLY.PRG').read_text() == 'built'
+    build.main('fr965', NEW.lower())
+    assert (root/(NEW.upper()+'.PRG')).read_text() == 'built'
     assert key == (build.DATA/'Lulu/developer.der').read_bytes(), 'The signing key changed'
+
+
+def talking(base, root):
+    """What SKILL.md tells Muse to do first: pair, keep the time zone, send the first question. On every face."""
+    from wink_muse import FACE
+    from wrist_pack import assemble
+    home = root.parent/'Muse'
+    home.mkdir()
+    (home/'forget.py').write_bytes((root/'muse/forget.py').read_bytes())
+    (home/'lulu.py').write_text(assemble(dict(url=base+'/lulu', ref=FACE['ref'], face=FACE)), encoding='utf-8')
+    question = json.loads(re.search(r'```json\n(.*"requestId".*)\n```', (root/'SKILL.md').read_text(encoding='utf-8'))[1])
+
+    def tool(*args, given=None):
+        done = subprocess.run([sys.executable, '-B', str(home/'lulu.py'), *args], input=given, env=dict(os.environ, HOME=str(home)),
+                              capture_output=True, text=True)
+        assert done.returncode == 0, done.stdout+done.stderr
+        return json.loads(done.stdout)
+    for number, face in enumerate(('lulu', 'jolly', NEW.lower())):
+        code = str(611203+number)
+        tool('pair', face, given=code)
+        assert post(f'{base}/{face}/v1/muse/watch/pair/poll', dict(code=code, deviceSecret='v'+secrets.token_hex(16)))['credential']
+        tool('use', face)
+        tool('settings', 'set', given='{"timezone":"+08:00"}')
+        turn = tool('turn', 'compact')
+        assert tool('faces')['active'] == face
+        sent = tool('update_watch', given=json.dumps(dict(question, turn_id=turn['turn_id'])))
+        assert sent.get('status') == 'accepted', (face, sent)
+    # Who leaves the demo for a relay of their own must not find the address of the demo again. There the tool has another name.
+    own = home/'own'
+    own.mkdir()
+    (own/'forget.py').write_bytes((home/'forget.py').read_bytes())
+    (own/'WristTools.py').write_bytes((home/'lulu.py').read_bytes())
+    for face, folder in (('jolly', home), (NEW.lower(), own)):
+        kept = home/f'.config/wrist-assistant/faces/{face}.json'
+        assert json.loads(kept.read_text())['url'] == f'{base}/{face}'
+        key = next(file for file in home.glob('.config/*/agent') if file.parent.name in (dict(jolly='muse-wrist').get(face), 'wrist-'+face))
+        old, place = key.read_text(), kept.read_text()
+        for words in ('Deleted', 'This Muse is not paired', 'The relay no longer accepts', 'This Muse is not paired'):
+            if words.startswith('The relay'):  # The pairing ended at the relay, and Muse still has its half.
+                key.write_text(old)
+            kept.write_text(place)
+            done = subprocess.run([sys.executable, '-B', str(folder/'forget.py'), 'yes', face], env=dict(os.environ, HOME=str(home)), capture_output=True, text=True)
+            assert (done.stdout+done.stderr).startswith(words) and not kept.exists(), done
+        assert face in tool('faces')['available']
 
 
 def pairing(deploy, root):
@@ -132,7 +186,7 @@ def pairing(deploy, root):
                 break
             except OSError:
                 time.sleep(1)
-        for name in ('Lulu', 'Jolly'):
+        for name in ('Lulu', 'Jolly', NEW):
             assert json.load(urlopen(f'{base}/{name.lower()}/face.json', timeout=20))['face']['target'] == name
         assert 'jolly' in urlopen(base+'/faces.json', timeout=20).read().decode()  # How the tool finds the other one.
         token = post(base+'/lulu/v1/muse/link', dict(code='482913'))['agentToken']
@@ -142,6 +196,8 @@ def pairing(deploy, root):
             raise AssertionError('The relay answered without a credential')
         except HTTPError as error:
             assert error.code == 401
+        if os.name != 'nt':  # Muse runs the tool on Linux or macOS.
+            talking(base, root)
         mine = dict(authorization='Bearer '+token)
         assert json.load(urlopen(Request(base+'/lulu/v1/muse/pair', headers=mine, method='DELETE'), timeout=20)) == {'deleted': True}
         try:
@@ -158,6 +214,7 @@ def pairing(deploy, root):
 
 
 def main():
+    subprocess.run([sys.executable, '-X', 'utf8', '-B', str(HOME/'tests/quick.py')], check=True)
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         root = Path(folder)/'Lulu 嚕嚕'
         copytree(HOME, root, ignore=ignore_patterns('.git', 'node_modules', '.wrangler', '.dev.vars', 'Config.mc', '*.PRG',
@@ -165,10 +222,15 @@ def main():
         sys.path.insert(0, str(root))
         import build
         import deploy
+        import new_face
         build.DATA = Path(folder)/'App Data 資料'
         build.CIQ = build.DATA/'Garmin/ConnectIQ'
         os.environ.pop('SIGNING_KEY', None)
         stops(lambda: build.main('fr965'), 'No relay yet')
+        stops(lambda: new_face.main(NEW.lower()), 'starts with a capital')
+        stops(lambda: new_face.main('Jolly'), 'is taken')
+        new_face.main(NEW)
+        stops(lambda: new_face.main(NEW), 'is taken')
         deploying(deploy, build, root)
         building(build, root)
         print('ok  deploy and build')

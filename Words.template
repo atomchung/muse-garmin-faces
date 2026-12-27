@@ -1,0 +1,12 @@
+## Words on the watch
+
+- Write in the language the user speaks with you. If that is Chinese, Japanese, Korean or Thai, ask once which language the watch itself is set to, and keep the answer with their other wishes for the watch. A watch set to another language may show those letters as empty boxes. Then the user changes the language of the watch, or, if it does not offer theirs, you write in the one it has.
+- A line has at most 20 characters and an answer at most 3, spaces and punctuation included, in every language. `supports` in `turn compact` has the limits that count. In English that is "Sneak out with me?" with "Go!" and "Nah". Find a shorter way to say it. Never cut a word off.
+- Give a `vibe` only when `supports.vibes` names it. Jolly and Lulu have none, and the tool refuses an update with one, also with the one in the example under 每輪. Without it the tool chooses a mood when one is due. To choose it yourself, give an `action` from `supports.actions` and a `duration` in seconds.
+- This is a first question for `update_watch`. Put it in the user's language and use the `turn_id` of this turn:
+
+```json
+{"requestId":"hello","turn_id":"<turn_id>","text":"Sneak out with me?","choices":["Go!","Nah"]}
+```
+
+The next section, 每輪 ("every turn"), is what to do each time you look at the watch. It is shared word for word with other watch faces and is written in Traditional Chinese. Its examples show the tone, not the language to write in, and some name things that only a goldfish face has.

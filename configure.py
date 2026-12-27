@@ -21,27 +21,37 @@ from wrist_pack import assemble  # noqa: E402
 
 
 def rules():
-    """How to talk on the watch: the same text for every face, from Wrist Core."""
+    """How to talk on the watch: our own notes, then the text that Wrist Core has for every face."""
     text = (ROOT/'cloudflare/muse.md').read_text(encoding='utf-8')
     start = '## 每輪\n'
     if text.count(start) != 1:
         raise SystemExit('Review configure.py: cloudflare/muse.md has other headings now.')
-    return re.split(r'\n(?=## )', text[text.index(start):])[0].strip()
+    words = (ROOT/'Words.template').read_text(encoding='utf-8').strip()
+    return words+'\n\n'+re.split(r'\n(?=## )', text[text.index(start):])[0].strip()
 
 
-def main(address):
+def muse_tool(address):
+    """The tool for Muse on this relay, and the address with which it starts."""
     name = check_face(FACE)['target'].lower()
     url = address.rstrip('/').removesuffix('/'+name)+'/'+name
     if not re.fullmatch(r'https://[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/'+name, url):
         raise SystemExit('Give the https address of the relay, without a path, a port or credentials.')
+    return assemble(dict(url=url, ref=FACE['ref'], face=FACE)), url
+
+
+def main(address):
+    tool, url = muse_tool(address)
+    name = url.rpartition('/')[2]
     for face, folder in faces().items():
         place = url.removesuffix(name)+face
         (folder/'source/Config.mc').write_text(f'// The relay this watch talks to.\n(:background) const BASE_URL = "{place}";\n', **PLAIN)
-    tool = assemble(dict(url=url, ref=FACE['ref'], face=FACE))
     (ROOT/'WristTools.py').write_text(tool, **PLAIN)
     letter = (ROOT/'Pair.template').read_text(encoding='utf-8')
-    (ROOT/'Pair.txt').write_text(letter.replace('{{SHA256}}', sha256(tool.encode()).hexdigest()).replace('{{RULES}}', rules()), **PLAIN)
-    print('Wrote Config.mc, WristTools.py and Pair.txt for', url)
+    for mark, text in (('SHA256', sha256(tool.encode()).hexdigest()), ('FACES', ', '.join(f'`{face}`' for face in faces())), ('RULES', rules()),
+                       ('RELAY', url.removesuffix('/'+name))):
+        letter = letter.replace('{{'+mark+'}}', text)
+    (ROOT/'Pair.txt').write_text(letter, **PLAIN)
+    print('Wrote Config.mc, WristTools.py and Pair.txt for', url.removesuffix('/'+name))
 
 
 if __name__ == '__main__':

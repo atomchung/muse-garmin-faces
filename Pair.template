@@ -1,15 +1,22 @@
-這是我的嚕嚕和 Jolly 錶面工具 WristTools.py，讓你在我的 Garmin 手錶上演出和說話。我戴的是 Jolly 時，把下面的嚕嚕和 `lulu` 換成 Jolly 和 `jolly`；它第一次配對前列在 `faces` 的 `available`。只在我的私人 Linux 或 macOS Python 3.11+ 環境使用。不要顯示憑證或發測試訊息。以下指令都用 python3 -B 加上它的完整路徑執行。
+This is WristTools.py, my own tool for the characters on my Garmin watch. With it you play the character and speak for it. Talk with me in my language, whatever language these instructions are in. Use it only in my private Linux or macOS environment with Python 3.11 or later. Never show the credentials or send test messages. Run every command below as `python3 -B` with the full path of the tool; JSON goes in through standard input.
 
-## 安裝
+`<face>` is the watch face I wear, one of: {{FACES}}. Ask me if I have not said.
 
-1. 將附件放在固定目錄，確認 SHA256 為 {{SHA256}}，不符就停止並告訴我。執行 `faces`，確認裡面有 `lulu`。
-2. `faces.lulu.paired` 是 true 時，執行 `use lulu` 再執行 `turn`。`active` 是 `lulu` 代表原本的配對還能用，跳過第 3、4 步，不要跟我要碼。`paired` 是 false、`lulu` 在 `available`，或 `turn` 回 `not_paired` 或 `unauthorized` 時，一次問我三件事：手錶上的六位配對碼、幾點到幾點不要打擾、在哪個時區。碼這樣拿：長按時間下方的對話泡泡，六位碼就會出現。沒有泡泡時長按時間。
-3. 執行 `pair lulu`，六位碼只由標準輸入傳入，不要複述或保存。碼 10 分鐘內有效。
-4. 執行 `settings set`，標準輸入例如 `{"quiet":"23:00-07:00","timezone":"+08:00"}`，換成我的時段與時區。
-5. 執行 `turn`，確認 `active` 是 `lulu`，不是就先執行 `use lulu`。照「每輪」用 `update_watch` 送出第一題，心情一起給。這時還沒確認接上的是我的手錶，第一題只問輕鬆的事，不帶任何和我有關的內容，也不附 `note` 和 `summary`；我說看到「配對好了」才照平常說話。告訴我：手機放在手錶附近，約 1 到 5 分鐘內嚕嚕會說「配對好了！」（Paired with Muse!）。我看到那句之前，不要說手錶已經連上。
-6. 把這整段說明存成檔案，放在工具旁邊。建一個 hook，每 60 秒執行工具的 `hook`。它只跑指令，有輸出才喚醒你。喚醒的是全新的 agent，所以指示寫：讀那個檔案的「每輪」並照做，附上檔案和工具的完整路徑。不支援這種 hook 就告訴我。再建一個排程叫醒你，指示相同，一天三次：安靜時段結束後 15 分鐘，再隔 5 小時和 10 小時，因為你的電腦休眠時 hook 也會停。再問我要不要在手錶上接著聊天室的話題說。我同意才在你的 `AGENTS.md` 加一行：「聊天有值得帶到手錶的新事時，當下照那個檔案的「每輪」處理，記事與接話一起送。」
-7. 以前裝過嚕嚕的舊工具時，新 hook 建好後刪除舊的排程、hook 和工具檔。`~/.config/` 裡的資料留著。
+## Set up
 
-最後回報工具路徑、安靜時段、hook 和排程是否建立。
+1. Put the attached file in a fixed folder and check that its SHA256 is {{SHA256}}. If it is not, stop and tell me. Run `faces` and look for `<face>`. Before its first pairing it is in `available`. This tool belongs to my own relay, {{RELAY}}. If `~/.config/wrist-assistant/faces/<face>.json` exists and its `url` is not exactly `{{RELAY}}/<face>`, you still use another relay, such as the demo. Then stop and tell me: that one has to be removed first, both faces, as in "Remove" in the `SKILL.md` that came with it.
+2. If `faces.<face>.paired` is true, run `use <face>`, then `turn`, and go by the first of these that fits.
+   - `unavailable` names `<face>`: the relay cannot be reached now. Try again later and do not pair again, whatever `active` says.
+   - `turn` says `not_paired` or `unauthorized`, or `expired` names `<face>`: pair as below.
+   - `active` is `<face>`: the old pairing works. Do not ask me for digits, send no first question, and go to step 6.
+
+   To pair, ask me one thing at a time: the hours in which to stay quiet, my time zone, and last the six digits on the watch. I get the digits by holding the bubble below the time, or the time itself when there is no bubble.
+3. Run `pair <face>` with the digits through standard input only. Do not repeat or save them. They work for 10 minutes.
+4. Run `settings set` with my hours and time zone, such as `{"quiet":"23:00-07:00","timezone":"Europe/Paris"}`. The name of a time zone follows summer time. If the tool does not know the name, give the offset, such as `+08:00`.
+5. Run `turn` and check that `active` is `<face>`. If not, run `use <face>` first. Then send the first question with `update_watch`, as in "Words on the watch" below. You do not know yet that this is my watch, so ask something light with nothing about me in it, and leave out `note` and `summary` until I say that I saw "Paired with Muse!" (「配對好了！」 on a watch in Chinese). In quiet hours send nothing, and tell me that the character will speak when they are over. Tell me to keep the phone near the watch, and that "Paired with Muse!" comes within about 1 to 5 minutes and stays for a few seconds. If I missed it, your first question on the watch means the same. Do not say that the watch is connected before I have seen one of the two.
+6. Save this whole text as a file beside the tool, in place of an older one. Tell me what comes next, and make it only if I agree: a check once a minute that runs by itself, and three times a day at which you wake up and leave one line in the chat. Then make one hook, or change the one of this tool, that runs the `hook` command of the tool every 60 seconds. It only runs the command, and wakes you only when there is output. It wakes a new agent, so its instruction is: read "Words on the watch" and "每輪" in that file and follow them, with the full paths of the file and the tool. If you cannot have such a hook, tell me. Then make a schedule with the same instruction that wakes you three times a day, 15 minutes after the quiet hours end and 5 and 10 hours after that, because the hook stops while your computer sleeps. Without quiet hours, ask me for the time of the first one. Then ask me whether you may go on, on the watch, with what we talk about in the chat. Only if I agree, add one line to your `AGENTS.md`: When the chat brings up something new that is worth taking to the watch, follow "每輪" in that file right away, and send the note together with the line.
+7. If an older copy of this tool is in another place, delete its schedule, hook and file once the new hook is there. Leave a hook that runs `sidepal.py hook` alone: it belongs to another watch face. Keep what is in `~/.config/`.
+
+At the end, tell me where the tool is, the quiet hours, and whether the hook and the schedule are there.
 
 {{RULES}}

@@ -1,20 +1,57 @@
 # For AI agents
 
-This repo has two watch faces: Jolly in `jolly/watchface/` and Lulu in `watchface/`. They share the relay and the tool for Muse.
+Two Garmin watch faces, Jolly and Lulu the capybara. The user's own Meta Muse speaks through them. Three parts work together: a watch face, a relay on Cloudflare, and a tool that Muse runs.
 
-Two ways to put one on the user's Garmin watch. Use the first unless the user asks to keep every message on their own server.
+The guides for agents are in English. Talk with the user in their own language, and ask for one thing at a time.
 
-| Way | Who does it | Guide |
+## Find your task
+
+| The user wants | You are | Do this |
 |---|---|---|
-| Ready file for the watch, shared relay | The user's own Muse, with the user copying one file over USB | [SKILL.md](SKILL.md) |
-| Own relay, own build | An agent on the user's computer | [docs/self-host.md](docs/self-host.md) |
+| Jolly or Lulu on their watch, with their own relay. **Recommended** | An agent on their computer | [docs/self-host.md](docs/self-host.md) |
+| The demo of Jolly or Lulu, or to pair, update or remove it | Their Muse | [SKILL.md](SKILL.md), all of it |
+| The demo | Another agent, on their computer | Section 1 of [SKILL.md](SKILL.md): the file for the watch. Then hand over, see below |
+| A character of their own on a Garmin watch | An agent on their computer | [docs/new-face.md](docs/new-face.md) |
+| A fix or a change in this repository | An agent with a clone | "Change this repository" below |
 
-You are Muse: follow [SKILL.md](SKILL.md).
+The demo uses ready files and one relay that the author runs for everyone. It is for a quick try only: it can be slow, lose messages or stop at any time. If the user has not said which way they want, tell them this, recommend their own relay, say that it needs developer tools and about an hour, and let them choose. A user who asks for the demo, or for `SKILL.md`, has chosen. You are Muse and they want their own relay: give them the message under "Your own server" in [README.md](README.md) for an agent on their computer.
 
-You are another agent, on the user's computer: you can do section 1 of [SKILL.md](SKILL.md), the file for the watch. Pairing belongs to the user's Muse. Give the user the message in [README.md](README.md) to paste there, and do not ask for the six digits.
+**Hand over the demo.** Pairing belongs to the user's Muse, because the character is Muse. Give the user the message under "The demo" in [README.md](README.md) to paste there, in their language ([简体中文](README.zh-CN.md), [繁體中文](README.zh-TW.md)). If they already see the character on the watch, let them add that, so that Muse starts with the pairing. Do not ask for the six digits.
 
-If the user only has a phone, or their watch is not in the table in [README.md](README.md#支持的手表), say so and stop.
+**Say so and stop** when the user has only a phone, or when their watch is not in [docs/watches.md](docs/watches.md). Never give out the file of another watch.
 
-`SKILL.md` and `muse/lulu.py` are generated. Change `Skill.template`, `cloudflare/muse.md` or `backend/`, then run `release.py`. `cloudflare/muse.md` comes from another project: only its section 每輪 is used here, and the paths in the rest of it do not exist in this repo.
+## What is where
 
-`watchface/`, `jolly/watchface/`, `backend/` and in `cloudflare/` the files `worker.mjs`, `schema.sql`, `faces.mjs`, `muse.md` and `core.json` are copies that the maintainer replaces with every update. A change made only here is lost then: say so, and propose it as an issue.
+| Path | What it is |
+|---|---|
+| `watchface/` | Lulu, in Monkey C |
+| `jolly/watchface/` | Jolly |
+| `starter/`, `new_face.py` | The start of a new character |
+| `cloudflare/` | The relay: a Worker with a D1 database. `faces.mjs` lists every face and what it can do |
+| `backend/` | The parts from which the tool for Muse is put together |
+| `muse/lulu.py` | The finished tool, for both faces. `muse/forget.py` deletes a pairing |
+| `docs/watches.md` | Every supported watch, its device name and its files |
+| `deploy.py`, `configure.py`, `build.py` | Your own relay, the files that point to it, and one watch face for one watch |
+| `release.py` | For the maintainer: what everyone downloads |
+
+## Change this repository
+
+Generated, do not edit:
+
+- `SKILL.md` comes from `Skill.template`, `Words.template` and the section 每輪 of `cloudflare/muse.md`.
+- `muse/lulu.py` comes from `backend/`.
+
+Make both again with `python3 release.py https://community-relay.wrist-1f7ed00740.workers.dev`. That contacts nobody.
+
+Copies: the maintainer replaces `watchface/`, `jolly/watchface/`, `backend/`, and in `cloudflare/` the files `worker.mjs`, `schema.sql`, `faces.mjs`, `muse.md` and `core.json` with every update. In a fork, change them as you like. A change meant for this repository would be lost there: say so, and propose it as an issue. Of `cloudflare/muse.md` only the section 每輪 is used, and the paths in the rest of it do not exist here.
+
+When a text changes in one README, change it in all three.
+
+Check before you finish:
+
+```sh
+python3 tests/quick.py             # Seconds, needs only Python: links, watches, languages, faces, generated files
+python3 -X utf8 tests/check.py     # Minutes, needs Node.js, OpenSSL and a JDK: build, deploy, relay and pairing
+```
+
+Neither compiles a watch face. For that, install the Connect IQ SDK and run `python3 build.py <device name> <face>`.
