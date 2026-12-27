@@ -23,7 +23,7 @@ from wrist_pack import assemble  # noqa: E402
 def rules():
     """How to talk on the watch: our own notes, then the text that Wrist Core has for every face."""
     text = (ROOT/'cloudflare/muse.md').read_text(encoding='utf-8')
-    start = '## 每輪\n'
+    start = '## Every turn\n'
     if text.count(start) != 1:
         raise SystemExit('Review configure.py: cloudflare/muse.md has other headings now.')
     words = (ROOT/'Words.template').read_text(encoding='utf-8').strip()
