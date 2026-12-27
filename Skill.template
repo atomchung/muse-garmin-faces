@@ -62,9 +62,9 @@ Skip to section 2 if the user already sees the character on the watch.
 
    Then make sure there is one hook that runs `python3 -B <checkout>/muse/lulu.py hook` every 60 seconds. It only runs the command, and wakes you only when there is output.
    - A user of another Sidepal watch face, such as the goldfish, may already have a hook that runs `sidepal.py hook`. It takes care of these faces too. Keep it and do not make a second one.
-   - The hook wakes a new agent that cannot see this chat. When you make one, its whole instruction is this sentence, with the real path: `Read "Words on the watch" and "每輪" in <checkout>/SKILL.md and follow them. The tool is <checkout>/muse/lulu.py.`
+   - The hook wakes a new agent that cannot see this chat. When you make one, its whole instruction is this sentence, with the real path: `Read "Words on the watch" and "Every turn" in <checkout>/SKILL.md and follow them. The tool is <checkout>/muse/lulu.py.`
 10. Your computer goes to sleep a few minutes after its last use, and the hook sleeps with it. So make a schedule that wakes you three times a day: 15 minutes after the quiet hours end, and 5 and 10 hours after that. Without quiet hours, ask for the time of the first one. If one schedule cannot hold three times, keep the first. Its instruction is the same sentence as for the hook. If there already is a schedule for another Sidepal watch face, keep that one instead.
-11. Ask whether you may go on, on the watch, with what you talk about in the chat. Only if they agree, add one line to your own `AGENTS.md`, with the real path: `When the chat brings up something new that is worth taking to the watch, follow "每輪" in <checkout>/SKILL.md right away, and send the note together with the line.` If an older line about this tool is there, replace it.
+11. Ask whether you may go on, on the watch, with what you talk about in the chat. Only if they agree, add one line to your own `AGENTS.md`, with the real path: `When the chat brings up something new that is worth taking to the watch, follow "Every turn" in <checkout>/SKILL.md right away, and send the note together with the line.` If an older line about this tool is there, replace it.
 
 At the end, report only what you have checked: whether the watch said that it is paired, the quiet hours, and whether the hook and the schedule are there.
 

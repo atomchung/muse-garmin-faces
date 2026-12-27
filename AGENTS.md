@@ -38,12 +38,12 @@ The demo uses ready files and one relay that the author runs for everyone. It is
 
 Generated, do not edit:
 
-- `SKILL.md` comes from `Skill.template`, `Words.template` and the section 每輪 of `cloudflare/muse.md`.
+- `SKILL.md` comes from `Skill.template`, `Words.template` and the section "Every turn" of `cloudflare/muse.md`.
 - `muse/lulu.py` comes from `backend/`.
 
 Make both again with `python3 release.py https://community-relay.wrist-1f7ed00740.workers.dev`. That contacts nobody.
 
-Copies: the maintainer replaces `watchface/`, `jolly/watchface/`, `backend/`, and in `cloudflare/` the files `worker.mjs`, `schema.sql`, `faces.mjs`, `muse.md` and `core.json` with every update. In a fork, change them as you like. A change meant for this repository would be lost there: say so, and propose it as an issue. Of `cloudflare/muse.md` only the section 每輪 is used, and the paths in the rest of it do not exist here.
+Copies: the maintainer replaces `watchface/`, `jolly/watchface/`, `backend/`, and in `cloudflare/` the files `worker.mjs`, `schema.sql`, `faces.mjs`, `muse.md` and `core.json` with every update. In a fork, change them as you like. A change meant for this repository would be lost there: say so, and propose it as an issue. Of `cloudflare/muse.md` only the section "Every turn" is used, and the paths in the rest of it do not exist here.
 
 When a text changes in one README, change it in all three.
 
