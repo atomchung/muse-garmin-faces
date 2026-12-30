@@ -23,6 +23,13 @@ function syncEnabled(){
     try{System.println("WR1 "+Time.now().value().toString()+" "+event+" "+code.toString());}
     catch(e){} // Diagnostics must never interrupt delivery.
 }
+// Only the service advances this counter. Publish after committing every
+// visible change, before sending another request or exiting the service.
+// The counter survives unpairing so two different pairings cannot alias.
+(:background :extendedCode) function publishChange(){
+    var rev=readKey("bgRev");
+    saveKey("bgRev",rev==null?1:rev+1);
+}
 // Everything tied to one pairing. The next pairing starts from a new device secret.
 (:background :extendedCode) function forgetPairing(){
     var keys=["tickle","replyTiming","replyReceipt","open","opens","closedId","greetAt","lastText","performance",
@@ -34,7 +41,8 @@ function syncEnabled(){
 // without the switch marker leaves the pairing and pending answers intact.
 (:background) function savedOff(){
     dropKey("greetAt");
-    if(readKey("endsPair")!=null && readKey("off")==null){forgetPairing();saveKey("off",true);}
+    if(readKey("endsPair")!=null && readKey("off")==null){forgetPairing();saveKey("off",true);return true;}
+    return false;
 }
 // Muse may redeem a code while the watch is out of reach. The credential waits a day at the relay,
 // so rounds go on after the pairing screen has closed.
@@ -79,10 +87,24 @@ function syncEnabled(){
     for(var i=0;all!=null && i<all.size();i++){if(!among(acked,markOf(all[i]))){left.add(all[i]);}}
     return left;
 }
+// The events write commits a choice even if the face stops before clearing
+// its inbox. Never offer or append a second answer for the same question.
+(:background :extendedCode) function hasChoice(q,id){
+    for(var i=0;q!=null && i<q.size();i++){
+        if(q[i][1].equals("choice") && (id==null || id.equals(q[i][0]))){return true;}
+    }
+    return false;
+}
+// Compare a shortened lifetime to the tap, never to a later offline retry.
+(:background :extendedCode) function blockedAt(id,at){
+    var note=readKey("notice");
+    return note!=null && id.equals(note[0]) && note[1]>=0 && note[1]<=at;
+}
 // When it happened comes with it. A choice keeps this local; a view reports it, since it may arrive much later.
 function queueEvent(id,op,body){return addEvent([id,op,body,Time.now().value()]);}
 (:extendedCode) function addEvent(event){
-    if(!syncAllowed() || !hasWatch()){return false;}
+    var watch=readKey("watch");
+    if(watch==null || !syncAllowed()){return false;}
     var queue=waiting();
     // Out of reach for long, only the latest displays are kept. An answer is never dropped.
     for(var i=0;i<queue.size() && queue.size()>=12;i++){
@@ -92,7 +114,16 @@ function queueEvent(id,op,body){return addEvent([id,op,body,Time.now().value()])
             queue=rest;i--;
         }
     }
-    queue.add(event);saveKey("events",queue);return true;
+    var choice=event[1].equals("choice");
+    if(choice && (hasChoice(queue,event[0]) || blockedAt(event[0],event[3]))){return false;}
+    queue.add(event);saveKey("events",queue);
+    // Only the foreground writes this list. Undo just this append if the
+    // service withdrew the question while the write was in progress.
+    var blocked=choice && blockedAt(event[0],event[3]);
+    if(blocked){saveKey("events",queue.slice(0,queue.size()-1));}
+    // The service may have erased the pairing during either storage write.
+    if(!watch.equals(readKey("watch"))){dropKey("events");return false;}
+    return !blocked;
 }
 // The wearer held the line to say they have read it. It travels with the end of that display.
 function queueRead(id,viewId){
@@ -106,7 +137,7 @@ class Sync extends System.ServiceDelegate {
     // The first run after an upgrade can be a background round without a view.
     function enabled(){
         dirtyStore();
-        if(!syncAllowed()){savedOff();return false;}
+        if(!syncAllowed()){if(savedOff()){publishChange();}return false;}
         if(readKey("endsPair")==null){saveKey("endsPair",true);}
         return true;
     }
@@ -172,11 +203,17 @@ class Sync extends System.ServiceDelegate {
             var events=waiting();
             if(events.size()>0){
                 // A choice is valid without a view receipt. Prioritize even legacy queues.
+                var view=null;
                 for(var i=0;i<events.size() && sent==null;i++){
-                    if(events[i][1].equals("choice")){sent=events[i];}
+                    var e=events[i];
+                    if(e[1].equals("choice")){
+                        // This VM can see the append before the face checks it again.
+                        if(blockedAt(e[0],e.size()>3?e[3]:0)){acknowledge([markOf(e)],null);}
+                        else{sent=e;}
+                    }else if(view==null){view=e;}
                 }
                 // After a long time out of reach the displays share a round with the question for messages.
-                if(sent==null && (views<3 || fetched)){sent=events[0];views++;}
+                if(sent==null && view!=null && (views<3 || fetched)){sent=view;views++;}
             }
             if(sent!=null){
                 op=sent[1];body=sent[2];
@@ -193,11 +230,7 @@ class Sync extends System.ServiceDelegate {
     }
     // A choice may arrive while a request is in flight. Do not wait for another
     // timer or re-cache the question from a stale GET response.
-    function pendingChoice(){
-        var q=waiting();
-        for(var i=0;i<q.size();i++){if(q[i][1].equals("choice")){return true;}}
-        return false;
-    }
+    function pendingChoice(){return hasChoice(waiting(),null);}
     // A line that has been on screen, while the relay does not know that yet.
     function reported(id){
         var q=waiting();
@@ -205,11 +238,15 @@ class Sync extends System.ServiceDelegate {
         return false;
     }
     // These events are done with. A mark goes once the face has taken its event off the list.
-    function acknowledge(marks){
+    function acknowledge(marks,cutoff){
         var all=readKey("events"),old=readKey("acked");
         for(var i=0;all!=null && i<all.size();i++){
-            var mark=markOf(all[i]);
-            if(among(old,mark) && !among(marks,mark)){marks.add(mark);}
+            var e=all[i],mark=markOf(e);
+            // A view may come back after the face has already taken the
+            // question out of inbox. Retire only the matching late answer.
+            if(cutoff!=null && e[1].equals("choice") && mark.equals(sent[0])
+                    && (cutoff==0 || (e.size()>3 && e[3]>=cutoff))){marks.add(mark);}
+            else if(among(old,mark) && !among(marks,mark)){marks.add(mark);}
         }
         saveKey("acked",marks);
     }
@@ -273,18 +310,18 @@ class Sync extends System.ServiceDelegate {
             return;
         }
         if(ended(code,data)){
-            forgetPairing();done("reset");return;
+            forgetPairing();publishChange();done("reset");return;
         }
         if(op.equals("poll") && code==409 && (data==null || (data instanceof Dictionary && "code_taken".equals(data["error"])))){
             // Another watch holds the same digits. The face has to make new ones.
-            dropKey("attempt");dropKey("digits");done("unpaired");return;
+            dropKey("attempt");dropKey("digits");publishChange();done("unpaired");return;
         }
         if(op.equals("get") && pendingChoice()){
             // Even the last GET of this round can carry a different, short-lived message.
             if(code==200 && data instanceof Dictionary){
                 var incoming=data["interaction"];
                 if(incoming!=null && !reported(incoming["id"])){publish(incoming);}
-                saveKey("syncedAt",Time.now().value());
+                saveKey("syncedAt",Time.now().value());publishChange();
             }
             if(ran<5){pump();}else{done("queued");}
             return;
@@ -299,7 +336,7 @@ class Sync extends System.ServiceDelegate {
                 if(data["credential"]!=null){
                     if(data["key"]!=null && readKey("private")!=null){agreeKeys(data["key"]);}
                     saveKey("watch",data["credential"]);dropKey("digits");dropKey("attempt");dropKey("ownCode");
-                    saveKey("joined",true); // The face welcomes the assistant once.
+                    saveKey("joined",true);publishChange(); // The face welcomes the assistant once.
                     if(ran<5){pump();}else{done("linked");}
                     return;
                 }
@@ -308,12 +345,12 @@ class Sync extends System.ServiceDelegate {
                 if(attempt==null || attempt<=Time.now().value() || (last!=null && !last["code"].equals(data["code"]))){
                     // One code per attempt. A different one means the last ran out unused, whatever the
                     // watch's clock says. Do not keep asking for new ones.
-                    dropKey("attempt");dropKey("digits");done("unpaired");return;
+                    dropKey("attempt");dropKey("digits");publishChange();done("unpaired");return;
                 }
                 saveKey("digits",data);
                 // Keep the screen for as long as the code works.
                 if(data["expiresAt"]!=null && data["expiresAt"]>attempt){saveKey("attempt",data["expiresAt"]);}
-                done("pair");return;
+                publishChange();done("pair");return;
             }
             if(op.equals("get")){
                 fetched=true;
@@ -324,7 +361,7 @@ class Sync extends System.ServiceDelegate {
                     else{saveKey("performance",plan);}
                 }
                 publish(data["interaction"]);
-                saveKey("syncedAt",Time.now().value());
+                saveKey("syncedAt",Time.now().value());publishChange();
                 greeting=readKey("greetAt");
                 if(greeting!=null && (!greetEnabled() || Time.now().value()-greeting>=86400)){
                     dropKey("greetAt");greeting=null;
@@ -347,33 +384,38 @@ class Sync extends System.ServiceDelegate {
             done("offline");return;
         }
         if(sent==null){done("offline");return;}
-        if(op.equals("choice")){
-            if(code==200 && (!sent[0].equals(data["id"]) || data["choiceIndex"]!=sent[2]["choiceIndex"] || data["answeredAt"]==null)){
+        var choice=op.equals("choice"),id=sent[0];
+        var cutoff=code==410 || code==404?0:(code==200 && data instanceof Dictionary?data["expiresAt"]:null);
+        if(choice){
+            if(code==200 && (!id.equals(data["id"]) || data["choiceIndex"]!=sent[2]["choiceIndex"] || data["answeredAt"]==null)){
                 done("offline");return;
             }
             // Last delivery only, with no question, answer, or pairing identifiers.
             saveKey("replyTiming",[sent.size()>3?sent[3]:null,code==200?data["answeredAt"]:null,Time.now().value(),code]);
-            saveKey("closedId",sent[0]);saveKey("replyReceipt",code);
+            saveKey("closedId",id);saveKey("replyReceipt",code);
+            // A successful receipt closes the question too, but is not a
+            // withdrawal if the face is still confirming its own append.
+            cutoff=code==200?-1:0;
         }
         var inbox=readKey("inbox");
-        if(inbox!=null && inbox["id"].equals(sent[0])){
-            // Only the foreground writes the visible slots. A late receipt cannot delete a newer delivery.
-            if(op.equals("choice") || code==410 || code==404){saveKey("notice",[sent[0],0]);}
-            else if(code==200 && data instanceof Dictionary && data["expiresAt"]!=null && data["expiresAt"]<inbox["expiresAt"]){
-                saveKey("notice",[sent[0],data["expiresAt"]]);
-            }
+        if(cutoff!=null && inbox!=null && inbox["id"].equals(id) && cutoff<inbox["expiresAt"]){
+            // The retained shown receipt cannot reverse a successful choice.
+            var note=readKey("notice");
+            if(note==null || note[1]!=-1 || !id.equals(note[0])){saveKey("notice",[id,cutoff]);}
         }
         var marks=[markOf(sent)];
-        if(op.equals("choice")){
+        if(choice){
             // Of the views still waiting for this question, only the first display says anything new.
             var queue=waiting(),seen=false;
             for(var j=0;j<queue.size();j++){
                 var e=queue[j];
-                if(!e[0].equals(sent[0]) || !e[1].equals("view")){continue;}
+                if(!e[0].equals(id) || !e[1].equals("view")){continue;}
                 if(!seen && e[2]["state"].equals("shown")){seen=true;}else{marks.add(markOf(e));}
             }
         }
-        acknowledge(marks);
+        // Commit invalidations before publishing, even for a different inbox.
+        acknowledge(marks,choice?null:cutoff);
+        if(choice || inbox!=null){publishChange();}
         if(ran<5){pump();}else{done("sent");}
     }
 }

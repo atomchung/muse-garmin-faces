@@ -100,29 +100,31 @@ class WristController extends WristFace {
         if(busy()){return null;}
         if(aside()){return cue["text"];}
         if(cue==null && noteUntil>System.getTimer()){return note;}
-        return syncEnabled() && cue==null && !linking?pairingHint():null;
+        if(!syncEnabled() || cue!=null || linking || (pairRev==storeRev && pairDue==0 && pairLine==null)){return null;}
+        return pairingHint();
     }
     var pairRev=0,pairDue=0,pairLine=null;
     (:extendedCode) function pairingHint(){
-        if(hasWatch()){pairRev=0;return null;}
+        if(hasWatch()){pairRev=storeRev;pairDue=0;pairLine=null;return null;}
         var now=Time.now().value();
         if(pairRev==storeRev && (pairDue==0 || now==pairDue)){return pairLine==null?null:line(pairLine);}
         pairRev=storeRev;pairDue=0;pairLine=null;
+        var labels=Rez.Strings;
         var attempt=readKey("attempt");
         if(readKey("device")!=null && attempt!=null && now<attempt+86400){
             pairDue=now;
             // The code can be shown again only while it still works. See beginPairing for the six minutes after it.
             var last=readKey("digits");
             var exp=last==null?now-360:last["expiresAt"];
-            if(now<exp){pairLine=Rez.Strings.SeeCode;}
-            else if(now<exp+360){pairLine=Rez.Strings.Waiting;}
-            else{pairLine=Rez.Strings.Expired;}
+            if(now<exp){pairLine=labels.SeeCode;}
+            else if(now<exp+360){pairLine=labels.Waiting;}
+            else{pairLine=labels.Expired;}
         }else if(readKey("ownCode")!=null){
-            pairDue=now;pairLine=Rez.Strings.Expired;
+            pairDue=now;pairLine=labels.Expired;
         }else{
             // Not everyone wants Muse. The invitation leaves after twenty raises, and the time still starts a pairing.
             var seen=readKey("wakes");
-            if(seen==null || seen<=20){pairLine=seen==null || seen<=5?Rez.Strings.Hey:Rez.Strings.StillHere;}
+            if(seen==null || seen<=20){pairLine=seen==null || seen<=5?labels.Hey:labels.StillHere;}
         }
         return pairLine==null?null:line(pairLine);
     }
@@ -151,7 +153,7 @@ class WristController extends WristFace {
         return dateStr;
     }
     // The date without the day of the week, for a row that it shares with a hint.
-    function dayOnly(date){
+    (:extendedCode) function dayOnly(date){
         var k=(date.day_of_week<<9)|(date.month<<5)|date.day;
         if(k==dayKey && dayStr!=null){return dayStr;}
         var s=dateLine(date),out="";
@@ -165,7 +167,7 @@ class WristController extends WristFace {
     // How often the wearer answered a message and opened a longer one, and when they last did. It stays
     // on the watch. Three times retire the hint for that hold, and two weeks without any bring it back.
     var known=readKey("holds");
-    function learn(kind){
+    (:extendedCode) function learn(kind){
         if(known==null){known=[0,0,0];}
         known[kind]++;known[2]=Time.now().value();saveKey("holds",known);
     }
@@ -187,8 +189,8 @@ class WristController extends WristFace {
         return needsPairing() && attempt!=null && attempt>Time.now().value();
     }
     // The last code is over without a pairing.
-    function codeEnded(){return needsPairing() && readKey("ownCode")!=null && !awaitingPair();}
-    function newCode(){
+    (:extendedCode) function codeEnded(){return needsPairing() && readKey("ownCode")!=null && !awaitingPair();}
+    (:extendedCode) function newCode(){
         var b=Cryptography.randomBytes(4);
         return ((((b[0]&127)<<24)|(b[1]<<16)|(b[2]<<8)|b[3])%1000000).format("%06d");
     }
@@ -246,7 +248,7 @@ class WristController extends WristFace {
         saveKey("told",now);msg(line(Rez.Strings.CheckPhone));
     }
     // The background round drops a code the relay no longer accepts.
-    function loadCode(){
+    (:extendedCode) function loadCode(){
         var info=readKey("digits");
         digits=info==null?"":info["code"];
         expireCode=info==null?0:info["expiresAt"];
@@ -274,7 +276,7 @@ class WristController extends WristFace {
         forgetPairing();beginPairing();
     }
     // Once per pairing, on the first look after the watch has its credential.
-    function welcome(){
+    (:extendedCode) function welcome(){
         // A background round can deliver the first question before its pairing callback.
         // Leave its view receipt intact and greet on the next raise.
         if(!lit || remote || readKey("joined")==null || readKey("watch")==null){return;}
@@ -399,7 +401,7 @@ class WristController extends WristFace {
 
     // The message itself is page one of a longer one.
     function paged(){return cue["more"] instanceof Lang.String && answered<0;}
-    function fold(dc,s,f,width){
+    (:extendedCode) function fold(dc,s,f,width){
         if(page!=null){return;}
         page=wrap(dc,s,f,width,false);
         // Narrower lines carry a stray last word along.
@@ -410,7 +412,7 @@ class WristController extends WristFace {
     function leaves(){return page==null?1:(page.size()+pageRows()-1)/pageRows();}
     function perLeaf(){return (page.size()+leaves()-1)/leaves();}
     function onLeaf(){var left=page.size()-leaf*perLeaf();return left<perLeaf()?left:perLeaf();}
-    function turnPage(){
+    (:extendedCode) function turnPage(){
         if(page==null || leaf+1>=leaves()){return false;}
         leaf++;return true;
     }
@@ -516,7 +518,7 @@ class WristController extends WristFace {
     // Older watches do not have the call.
     function resting(){return System has :getDisplayMode && System has :DISPLAY_MODE_HIGH_POWER && System.getDisplayMode()!=System.DISPLAY_MODE_HIGH_POWER;}
     // Sleep and hiding are distinct.
-    function traceVisibility(visible){
+    (:extendedCode) function traceVisibility(visible){
         wristTrace(visible?"show":"hide",0);
         said={};dateStr=null;dayStr=null; // The language may have changed.
     }
@@ -531,7 +533,7 @@ class WristController extends WristFace {
     }
     // The watch decides when the screen dims, and a hold does not put that off. A line opened just before
     // comes back on the next raise, and one cut off at once was not let go by the wearer.
-    function endSession(){
+    (:extendedCode) function endSession(){
         if(cue!=null && lit && byHand){
             dimmed=true;
             if(opened && answered<0){
@@ -549,8 +551,22 @@ class WristController extends WristFace {
     // ---- Called by the view and the app ----
 
     var seenRev=0,lastSecond=-1,lastSync=null;
+    // One probe per second. If the service stopped between writing a slot
+    // and publishing its revision, still collect at the next five-second boundary.
+    (:extendedCode) function probeStore(time){
+        var revision=readKey("bgRev");
+        if(revision!=lastSync){
+            lastSync=revision;dirtyStore();
+            if(syncEnabled()){collectMail();}
+        }else if(lastSecond/5!=time/5){
+            if(hasWatch()){collectMail();}
+            else if(pairLine==null || hasMore()){dirtyStore();}
+        }
+        lastSecond=time;
+    }
     // In every onUpdate while the screen is lit, before drawing.
     function updateSession(now,time){
+        if(lastSecond!=time && syncEnabled()){probeStore(time);}
         expireCue(now,time);
         if(seenRev!=storeRev){
             seenRev=storeRev;
@@ -558,25 +574,16 @@ class WristController extends WristFace {
             if(readKey("replyReceipt")!=null){dropKey("replyReceipt");seenRev=storeRev;}
         }
         if(linking && hasWatch()){linking=false;}
-        // A background GET can finish before the callback for its network round.
-        // Probe a scalar once a second instead of copying a plan every frame.
-        if(lastSecond!=time && syncEnabled()){
-            lastSecond=time;
-            var syncAt=readKey("syncedAt");
-            if(syncAt!=lastSync){lastSync=syncAt;planRev=0;collectMail();}
-            if(pending || recall){inboxRev=0;}
-        }
         if(syncEnabled() && (performance==null || planRev!=storeRev)){
             if(performance==null){performance=newPerformance();}
             performance.refresh();planRev=storeRev;
         }
         if(!busy() && cue==null && !linking){
             var ready=now>=nextAt && now>=until;
-            // A second message can land in next just after we close the first.
-            if(ready){takeNext();}
-            // A new inbox resets count, including before a delayed network callback.
-            if(inboxRev!=storeRev || ready!=inboxReady || (inboxDue>0 && time>=inboxDue)
-                    || (ready && readKey("count")==0 && readKey("inbox")!=null)){
+            // Only the foreground writes next, count and inbox. Mail from a
+            // separate background VM goes through collectMail above.
+            if(inboxRev!=storeRev || ready!=inboxReady || (inboxDue>0 && time>=inboxDue)){
+                if(ready){takeNext();}
                 var rev=storeRev;
                 // Only what has not been seen yet waits for the reaction. The dots are there at once.
                 if(ready || readKey("inbox")==null || readKey("count")!=0){showInbox(false);}

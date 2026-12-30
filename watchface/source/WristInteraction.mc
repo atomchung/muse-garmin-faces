@@ -4,7 +4,7 @@ import Toybox.Cryptography;
 import Toybox.Time;
 
 // Input and delivery rules are independent of character art, motion and layout.
-function recordGreeting(available){
+(:extendedCode) function recordGreeting(available){
     if(!available || !greetEnabled() || readKey("watch")==null){return;}
     var item=readKey("inbox");
     var now=Time.now().value();
@@ -31,14 +31,17 @@ function closeOpen(){dropKey("open");}
     if(readKey("open")==null){newInbox(item);}else{saveKey("next",item);}
     saveKey("picked",id);
 }
-function takeNext(){
+(:extendedCode) function takeNext(){
     var next=readKey("next");
     if(next==null){return;}
     if(next["expiresAt"]<=Time.now().value()){dropKey("next");}
     else if(readKey("open")==null){newInbox(next);}
 }
 (:extendedCode) function queueChoice(id,index){
-    if(!queueEvent(id,"choice",{"choiceIndex"=>index})){return false;}
+    // Validate exactly the second recorded on the event, including midnight.
+    var at=Time.now().value(),item=readKey("inbox");
+    if(item!=null && id.equals(item["id"]) && at>=item["expiresAt"]){return false;}
+    if(!addEvent([id,"choice",{"choiceIndex"=>index},at])){return false;}
     dropKey("replyReceipt");
     // A newer delivery belongs to the next view.
     var current=readKey("inbox");
@@ -108,7 +111,7 @@ class WristFace extends WatchUi.WatchFace {
         reset();
         replaying=false;opened=false;cue=null;remote=false;shown=false;viewId=null;answered=-1;until=0;inboxRev=0;
     }
-    function selectedGesture(){
+    (:extendedCode) function selectedGesture(){
         if(cue==null || answered<0 || answered>1){return null;}
         var pair=cue["reactions"];
         if(!(pair instanceof Toybox.Lang.Array) || cue["choices"]==null || pair.size()!=cue["choices"].size()){return null;}
@@ -160,7 +163,7 @@ class WristFace extends WatchUi.WatchFace {
     var taken=false;
     // Until then the character reacts to a hold. A message that waits comes right after, without another raise.
     var nextAt=0;
-    function reactFirst(){nextAt=System.getTimer()+2000;}
+    (:extendedCode) function reactFirst(){nextAt=System.getTimer()+2000;}
     (:extendedCode) function takeLine(){
         reactFirst();
         if(remote){taken=true;closeRemote();taken=false;}
@@ -184,7 +187,7 @@ class WristFace extends WatchUi.WatchFace {
         opened=true;readOn();return true;
     }
     // Every page folds by itself.
-    function readOn(){until=System.getTimer()+30000;}
+    (:extendedCode) function readOn(){until=System.getTimer()+30000;}
     // Leaves the message waiting behind its three dots. A question must not reopen by itself.
     (:extendedCode) function closeMore(){
         reactFirst();
@@ -210,7 +213,7 @@ class WristFace extends WatchUi.WatchFace {
             if(remote){closeRemote();}else{clearCue();}
         }
     }
-    function replay(item){
+    (:extendedCode) function replay(item){
         reset();cue=item;remote=false;replaying=true;shown=false;
         started=System.getTimer();until=started+LINE_MS;showed=true;
         presentCue(cue);
@@ -228,6 +231,7 @@ class WristFace extends WatchUi.WatchFace {
     (:extendedCode) function showInbox(manual){
         pending=false;recall=false;waitDue=0;
         if(!syncAllowed() || cue!=null || linking){return;}
+        collectMail();
         var inbox=readKey("inbox");
         if(inbox==null){
             var saved=readKey("lastText");
@@ -242,7 +246,8 @@ class WristFace extends WatchUi.WatchFace {
             replay(saved);
             return;
         }
-        if(!hasWatch() || inbox["expiresAt"]<=Time.now().value()){dropKey("inbox");return;}
+        if(!hasWatch() || inbox["expiresAt"]<=Time.now().value()
+                || (inbox["choices"]!=null && hasChoice(readKey("events"),inbox["id"]))){dropKey("inbox");return;}
         var count=readKey("count");
         if(manual && inbox["choices"]!=null){
             reopenId=inbox["id"];reopenUntil=Time.now().value()+45;
@@ -258,6 +263,10 @@ class WristFace extends WatchUi.WatchFace {
     }
     (:extendedCode) function markShown(){
         if(!remote || viewId!=null || !syncAllowed() || !hasWatch()){return;}
+        // A withdrawal can also land between presenting a question and drawing it.
+        if(cue["choices"]!=null && blockedAt(cue["id"],Time.now().value())){
+            collectMail();clearCue();return;
+        }
         viewId=uid();
         // Save the original expiry before a view receipt shortens the relay window.
         if(cue["choices"]==null && cue["text"]!=null){
@@ -274,7 +283,8 @@ class WristFace extends WatchUi.WatchFace {
         schedule();
     }
     // Something from Muse is still to be read or answered. The dark screen may show that, never the words.
-    function unread(){
+    (:extendedCode) function unread(){
+        inboxRev=0;
         if(!syncAllowed() || !hasWatch()){return false;}
         collectMail();
         var now=Time.now().value(),item=readKey("next");
