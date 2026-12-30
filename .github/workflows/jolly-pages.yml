@@ -1,0 +1,37 @@
+name: Jolly installer
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: jolly-pages
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          cd web
+          npm ci --ignore-scripts
+          mkdir dist
+          gh release download v0.4.2 -R atomchung/muse-garmin-faces -p 'JOLLY-*.prg' -D dist
+          node build.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/dist
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment

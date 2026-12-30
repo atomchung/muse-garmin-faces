@@ -34,6 +34,8 @@ Clone https://github.com/atomchung/muse-garmin-faces and follow its docs/self-ho
 
 ### The demo
 
+On a Mac with Chrome, try the [Jolly USB installer](https://atomchung.github.io/muse-garmin-faces/) for compatible MTP watches. It checks your model before writing. If Jolly is already on the watch, tell Muse to start with pairing.
+
 Paste this to your Muse. For Lulu, change the name.
 
 ```text
