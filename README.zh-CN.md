@@ -34,6 +34,8 @@ Muse 写一句话或一个问题，放到一台小服务器（中转服务）上
 
 ### 试用版
 
+Mac 用户可用 Chrome 试用 [Jolly 网页安装器](https://atomchung.github.io/muse-garmin-faces/)。手表须支持 MTP，写入前会核对机型。如果表上已有 Jolly，请告诉 Muse 从配对开始。
+
 把这段话贴给你的 Muse。想装噜噜就把 Jolly 换成噜噜。
 
 ```text
