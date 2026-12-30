@@ -16,7 +16,7 @@ jobs:
           cd web
           npm ci --ignore-scripts
           mkdir dist
-          gh release download v0.4.1 -R atomchung/muse-garmin-faces -p 'JOLLY-*.prg' -D dist
+          gh release download v0.4.2 -R atomchung/muse-garmin-faces -p 'JOLLY-*.prg' -D dist
           node build.mjs
         env:
           GH_TOKEN: ${{ github.token }}

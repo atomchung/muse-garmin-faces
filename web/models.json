@@ -3,240 +3,240 @@
     "name": "Approach® S50",
     "file": "JOLLY-approachs50.prg",
     "size": 4136876,
-    "hash": "050857beda30aa76a16a4b58ed0de312726d36e9147921bf89d4ddb40a0af121"
+    "hash": "18ab8fa6569a1d7a1ada860070b5dc6bedeb4f186ac44175b6bd00b60873af2c"
   },
   "006-B4233-00": {
     "name": "Approach® S70 42mm",
     "file": "JOLLY-approachs7042mm.prg",
     "size": 4138284,
-    "hash": "c0198ab1c8d0a9d62b832233d9759ef11ca46a3c0f883e9a3935a5c50c7fb4db"
+    "hash": "80571de896793f50b8f9ec8aa03f72962ae09726b9fc7820875f0f282a832ac6"
   },
   "006-B4234-00": {
     "name": "Approach® S70 47mm",
     "file": "JOLLY-approachs7047mm.prg",
     "size": 5400012,
-    "hash": "957f604888c3abdb7536150c6140fa5a49d70f28d04c27a794be4b602289325f"
+    "hash": "92c8b32560113eb108508b8114200a0bf158bb6df8bc24d5a5b2ded1e748027c"
   },
   "006-B4874-00": {
     "name": "Approach® S72 43mm",
     "file": "JOLLY-approachs7243mm.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4875-00": {
     "name": "Approach® S72 47mm",
     "file": "JOLLY-approachs7247mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4079-00": {
     "name": "D2™ Mach 1",
     "file": "JOLLY-d2mach1.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4879-00": {
     "name": "D2™ Mach 2",
     "file": "JOLLY-d2mach2.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B5056-00": {
     "name": "D2™ Mach 2 Pro",
     "file": "JOLLY-d2mach2pro.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4222-00": {
     "name": "Descent™ Mk3 43mm / Mk3i 43mm",
     "file": "JOLLY-descentmk343mm.prg",
     "size": 4138284,
-    "hash": "c0198ab1c8d0a9d62b832233d9759ef11ca46a3c0f883e9a3935a5c50c7fb4db"
+    "hash": "80571de896793f50b8f9ec8aa03f72962ae09726b9fc7820875f0f282a832ac6"
   },
   "006-B4223-00": {
     "name": "Descent™ Mk3i 51mm",
     "file": "JOLLY-descentmk351mm.prg",
     "size": 5396492,
-    "hash": "4250a327d6998a1f6497ac6ac7993b1d8447b42fddd72abfc527059b2f25ba13"
+    "hash": "d84cb48d2cffbe0dbd641dd536357b762e1a5d611841d1b80a9be2bc74bc2933"
   },
   "006-B3943-00": {
     "name": "epix™ (Gen 2) / quatix® 7 Sapphire",
     "file": "JOLLY-epix2.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4312-00": {
     "name": "epix™ Pro (Gen 2) 42mm",
     "file": "JOLLY-epix2pro42mm.prg",
     "size": 4138284,
-    "hash": "c0198ab1c8d0a9d62b832233d9759ef11ca46a3c0f883e9a3935a5c50c7fb4db"
+    "hash": "80571de896793f50b8f9ec8aa03f72962ae09726b9fc7820875f0f282a832ac6"
   },
   "006-B4313-00": {
     "name": "epix™ Pro (Gen 2) 47mm / quatix® 7 Pro",
     "file": "JOLLY-epix2pro47mm.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4314-00": {
     "name": "epix™ Pro (Gen 2) 51mm / D2™ Mach 1 Pro / tactix® 7 – AMOLED Edition",
     "file": "JOLLY-epix2pro51mm.prg",
     "size": 5396492,
-    "hash": "4250a327d6998a1f6497ac6ac7993b1d8447b42fddd72abfc527059b2f25ba13"
+    "hash": "d84cb48d2cffbe0dbd641dd536357b762e1a5d611841d1b80a9be2bc74bc2933"
   },
   "006-B4534-00": {
     "name": "fēnix® 8 43mm",
     "file": "JOLLY-fenix843mm.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4536-00": {
     "name": "fēnix® 8 47mm / 51mm / tactix® 8 47mm / 51mm / quatix® 8 47mm / 51mm",
     "file": "JOLLY-fenix847mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4631-00": {
     "name": "fēnix® 8 Pro 47mm / 51mm / MicroLED / quatix® 8 Pro 47mm / 51mm",
     "file": "JOLLY-fenix8pro47mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B5133-00": {
     "name": "fēnix® 9 43mm",
     "file": "JOLLY-fenix943mm.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B5134-00": {
     "name": "fēnix® 9 47mm / 51mm",
     "file": "JOLLY-fenix947mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4952-00": {
     "name": "fēnix® 9 Pro 43mm",
     "file": "JOLLY-fenix9pro43mm.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4953-00": {
     "name": "fēnix® 9 Pro 47mm",
     "file": "JOLLY-fenix9pro47mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4954-00": {
     "name": "fēnix® 9 Pro 51mm",
     "file": "JOLLY-fenix9pro51mm.prg",
     "size": 5642428,
-    "hash": "7b38c0bd579cb6f4ca69532a308adb81935c0b300c9fce9b055792ee23704457"
+    "hash": "f1c74506c193435b9e9b696703709f6fb64718f0ec6053778c744b060198930e"
   },
   "006-B4666-00": {
     "name": "fēnix® E",
     "file": "JOLLY-fenixe.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4815-00": {
     "name": "Forerunner® 170",
     "file": "JOLLY-fr170.prg",
     "size": 4137516,
-    "hash": "c0c34242bc32b06b3e5d6db4391435dddfa05f26b6199d787d763b40224f683c"
+    "hash": "66e3242e5e19d2f75d02a9d11a9bb4ec1aef6d7edea251fba3223286950bbd95"
   },
   "006-B4814-00": {
     "name": "Forerunner® 170 Music",
     "file": "JOLLY-fr170m.prg",
     "size": 4137516,
-    "hash": "c0c34242bc32b06b3e5d6db4391435dddfa05f26b6199d787d763b40224f683c"
+    "hash": "66e3242e5e19d2f75d02a9d11a9bb4ec1aef6d7edea251fba3223286950bbd95"
   },
   "006-B4257-00": {
     "name": "Forerunner® 265",
     "file": "JOLLY-fr265.prg",
     "size": 4628444,
-    "hash": "105466c3a858b77ed97d1d4f7e67b6b1ed4514826a58282804a480fd237abdf9"
+    "hash": "73b79f35ab2f00acf0e7749c113b9b47573ef5648a912c69469e4b43c931e7e7"
   },
   "006-B4258-00": {
     "name": "Forerunner® 265s",
     "file": "JOLLY-fr265s.prg",
     "size": 3613692,
-    "hash": "a3eabd52a9601893a8d424c89c22bbd5884b798b5efb19096ef8f89606befbac"
+    "hash": "d6918c833c581145bad61c37198dbd3f8d652ade70b7278229b6a3046412e1ad"
   },
   "006-B4574-00": {
     "name": "Forerunner® 570 42mm",
     "file": "JOLLY-fr57042mm.prg",
     "size": 4137516,
-    "hash": "c0c34242bc32b06b3e5d6db4391435dddfa05f26b6199d787d763b40224f683c"
+    "hash": "66e3242e5e19d2f75d02a9d11a9bb4ec1aef6d7edea251fba3223286950bbd95"
   },
   "006-B4570-00": {
     "name": "Forerunner® 570 47mm",
     "file": "JOLLY-fr57047mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4315-00": {
     "name": "Forerunner® 965",
     "file": "JOLLY-fr965.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4565-00": {
     "name": "Forerunner® 970",
     "file": "JOLLY-fr970.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4105-00": {
     "name": "MARQ® (Gen 2) Athlete / Adventurer / Captain / Golfer / Carbon Edition / Commander - Carbon Edition",
     "file": "JOLLY-marq2.prg",
     "size": 4138284,
-    "hash": "c0198ab1c8d0a9d62b832233d9759ef11ca46a3c0f883e9a3935a5c50c7fb4db"
+    "hash": "80571de896793f50b8f9ec8aa03f72962ae09726b9fc7820875f0f282a832ac6"
   },
   "006-B4124-00": {
     "name": "MARQ® (Gen 2) Aviator",
     "file": "JOLLY-marq2aviator.prg",
     "size": 4138284,
-    "hash": "c0198ab1c8d0a9d62b832233d9759ef11ca46a3c0f883e9a3935a5c50c7fb4db"
+    "hash": "80571de896793f50b8f9ec8aa03f72962ae09726b9fc7820875f0f282a832ac6"
   },
   "006-B5000-00": {
     "name": "MARQ® (Gen 3) Athlete / Adventurer / Aviator / Commander / Golfer / Diver",
     "file": "JOLLY-marq3.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4260-00": {
     "name": "Venu® 3",
     "file": "JOLLY-venu3.prg",
     "size": 5400012,
-    "hash": "957f604888c3abdb7536150c6140fa5a49d70f28d04c27a794be4b602289325f"
+    "hash": "92c8b32560113eb108508b8114200a0bf158bb6df8bc24d5a5b2ded1e748027c"
   },
   "006-B4261-00": {
     "name": "Venu® 3S",
     "file": "JOLLY-venu3s.prg",
     "size": 4141804,
-    "hash": "c8f430b7e29495bda95c16707db1a179755b20e4fc71e79f0ea0ad9d3b913902"
+    "hash": "3068e3e6e8e437088b66b8385cc30a0f514cc46137ab5753dbe4d4080918ae51"
   },
   "006-B4644-00": {
     "name": "Venu® 4 41mm",
     "file": "JOLLY-venu441mm.prg",
     "size": 4137516,
-    "hash": "c0c34242bc32b06b3e5d6db4391435dddfa05f26b6199d787d763b40224f683c"
+    "hash": "66e3242e5e19d2f75d02a9d11a9bb4ec1aef6d7edea251fba3223286950bbd95"
   },
   "006-B4643-00": {
     "name": "Venu® 4 45mm / D2™ Air X15",
     "file": "JOLLY-venu445mm.prg",
     "size": 5399212,
-    "hash": "ce46e082ceba6d4639fe9664c273c7ee7af3959edeacfd50973f023719781c43"
+    "hash": "1e561f47d5b5450d6da79ae52ea1e0b2146d7eb7326dd630fca0fb8ffb97b8fa"
   },
   "006-B4426-00": {
     "name": "vívoactive® 5",
     "file": "JOLLY-vivoactive5.prg",
     "size": 4136876,
-    "hash": "050857beda30aa76a16a4b58ed0de312726d36e9147921bf89d4ddb40a0af121"
+    "hash": "18ab8fa6569a1d7a1ada860070b5dc6bedeb4f186ac44175b6bd00b60873af2c"
   },
   "006-B4625-00": {
     "name": "vívoactive® 6",
     "file": "JOLLY-vivoactive6.prg",
     "size": 4137516,
-    "hash": "c0c34242bc32b06b3e5d6db4391435dddfa05f26b6199d787d763b40224f683c"
+    "hash": "66e3242e5e19d2f75d02a9d11a9bb4ec1aef6d7edea251fba3223286950bbd95"
   }
 }
