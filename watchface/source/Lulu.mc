@@ -1,5 +1,6 @@
 import Toybox.Application;
 import Toybox.ActivityMonitor;
+import Toybox.Complications;
 import Toybox.Graphics;
 import Toybox.Lang;
 import Toybox.Math;
@@ -100,7 +101,17 @@ class LuluFace extends WristController {
 
     // ---- What the shared rules ask ----
 
-    function zone(x,y){return y<150?:header:(:character);}
+    function zone(x,y){
+        // Under a hint or the dots the lone battery is for reading only.
+        if(y>=414 && (words!=null || hasMore())){return null;}
+        return y<150?:header:(:character);
+    }
+    function metricAt(x,y){
+        if(y<354 || !showStats()){return null;}
+        // Keep the feet in the character area in every pose. The sides reach higher.
+        if(y<378 && (x-227).abs()<100){return null;}
+        return x<227?Complications.COMPLICATION_TYPE_STEPS:Complications.COMPLICATION_TYPE_BATTERY;
+    }
     function hitChoice(x,y){
         if(y<204 || y>410){return -1;}
         return x>=150 && x<=304?-2:(x<227?0:1);

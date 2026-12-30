@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <iq:manifest xmlns:iq="http://www.garmin.com/xml/connectiq" version="3">
-<iq:application id="32d4761f8b6341bfabe01807c7803d55" type="watchface" name="@Strings.AppName" launcherIcon="@Drawables.Launcher" entry="FishApp" minApiLevel="5.1.0" version="0.11.3">
+<iq:application id="32d4761f8b6341bfabe01807c7803d55" type="watchface" name="@Strings.AppName" launcherIcon="@Drawables.Launcher" entry="FishApp" minApiLevel="5.1.0" version="0.11.4">
 <iq:products>
 <iq:product id="fr57047mm"/>
 <iq:product id="fr965"/>

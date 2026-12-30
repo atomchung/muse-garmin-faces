@@ -21,13 +21,11 @@ ACTIONS = dict(
     nuzzle='Turns to the user, comes close, nuzzles and swims back. The expression shows afterwards.',
     feed='Eats a pellet. The expression shows afterwards.',
 )
-# Background, fish colour and accessory in one name.
+# Sea and lighting under one name.
 LOOKS = dict(
     day='Plain sea in daylight. The user has just got up, or you want to end an earlier look.',
     eve='Evening sea at sunset. The user winds down after the day, or tells you about a sunset or a walk home.',
     night='Night sea. The user says they are going to bed or taking a nap. Suits sleepy.',
-    pool='Swimming pool, a yellow fish in a swim ring and sunglasses. The user is off or happy: work is done, a deadline is met, a weekend, a holiday, good news, after a workout they told you about.',
-    vinyl='Spinning record, a cream fish with headphones. The user is busy concentrating, racing a deadline, listening to music or wants to be left alone. Suits deadpan, raise_brow, suppress_laugh or resigned. Not for anger.',
 )
 # What the watch wears from each hour of the day while Muse has not chosen a look.
 LOOK_HOURS = ((6, 'day'), (17, 'eve'), (19, 'night'))
@@ -39,7 +37,7 @@ SIGHTS = dict(whale='A whale glided past far behind; the character hid on the se
               bottle='A message in a bottle drifted past; the character pushed it with its nose.')
 # A watch reports its level with every sync. Raise it, here and in Sync.mc, when a face learns a name.
 LEVEL = 2
-SINCE = dict(dash=1, nuzzle=1, feed=1, day=1, night=1, pool=1, vinyl=1, more=1, hold=1,
+SINCE = dict(dash=1, nuzzle=1, feed=1, day=1, night=1, more=1, hold=1,
              melt=2, play_dead=2, peek_dead=2, eve=2)
 
 
@@ -236,14 +234,15 @@ def dialogue(fields, limits, reply_limit=0, op=None):
 
 
 # The assistant's computer goes to sleep a few minutes after its last use, and the hook sleeps with it. On a day when nobody
-# opens the chat, only the schedule wakes it, every five hours. So whatever it sends also covers the time until then, and
-# whatever it says while awake comes before what it wrote ahead.
+# opens the chat, only the schedule wakes it, once an hour. So whatever it sends also covers the time until then, with room
+# for missed hours, and whatever it says while awake comes before what it wrote ahead.
 CHECK_GAP = 900          # Outside quiet hours the assistant looks at the watch this often.
 MOOD_MARGIN = 600        # The hook wakes the assistant for a mood that is due within this many seconds.
 MOOD_AHEAD = CHECK_GAP + MOOD_MARGIN  # Once awake it replaces one that is due before the next look, which saves a wake-up.
 MOOD_FRESH = 5400        # An assistant that is awake replaces a mood of this age. Longer than MOOD_AHEAD, or it is due again at once.
-MOOD_MINIMUM = 19800     # A required mood lasts until the schedule's next turn. What comes after MOOD_FRESH plays only while the assistant sleeps.
+MOOD_MINIMUM = 19800     # A required mood outlasts a few missed wake-ups of the hourly schedule. What comes after MOOD_FRESH plays only while the assistant sleeps.
 MESSAGE_GAP = 1800       # It speaks again this long after a message that is no longer waiting.
+SILENT_TURNS = 2         # So many moods in a row may stand in for a due message, each for MESSAGE_GAP.
 NEWS_SETTLED = 120       # It goes on from something it noted this long afterwards, so that several notes make one message.
 LATER_LIMIT = 4          # Lines that one message may carry for the time when the assistant sleeps.
 LATER_FIRST = MESSAGE_GAP + CHECK_GAP  # None goes out earlier. An assistant that is awake has spoken by then.
@@ -265,11 +264,29 @@ def waiting(state):
     return bool(last and last['open'] and not last['shown'])
 
 
+def company(state):
+    """When the assistant kept the user company without words since a message was due. A line written ahead leaves one due at once."""
+    last = state['lastMessage']
+    due = last['at'] + (0 if last.get('prepared') else MESSAGE_GAP)
+    counted = []
+    for at in state.get('acted', ()):
+        if at >= due:
+            counted.append(at)
+            due = at + MESSAGE_GAP
+    return counted
+
+
+def silent_left(state):
+    """How many more moods may stand in for the message that is due. Nothing does before the first words, or where nobody
+    keeps count of the moods."""
+    return max(0, SILENT_TURNS-len(company(state))) if state.get('lastMessage') and 'acted' in state else 0
+
+
 def message_due(state):
     """What the character has to say now: 'reply' once the user picked an option, 'news' when the assistant noted
     something after its last message, 'message' when no message waits to be seen and the last one is MESSAGE_GAP old,
     or None. A line written ahead does not count as speaking. Only a relay where a new message replaces the open
-    one reports lastMessage. notes: when the assistant noted something."""
+    one reports lastMessage. notes: when the assistant noted something. acted: when it changed the mood without a word."""
     now, last, answered = (state.get(k) for k in ('now', 'lastMessage', 'lastAnsweredAt'))
     if 'lastMessage' not in state or type(now) is not int:
         return None
@@ -278,11 +295,12 @@ def message_due(state):
     news = [at for at in state.get('notes', ()) if last is None or at >= last['at']]
     if news and now - min(news) >= NEWS_SETTLED:  # The first one counts, or a long chat would put it off for good.
         return 'news'
-    if last and last.get('prepared'):
+    if last is None:
         return 'message'
-    if waiting(state):
+    if not last.get('prepared') and (waiting(state) or now - last['at'] < MESSAGE_GAP):
         return None
-    return 'message' if last is None or now - last['at'] >= MESSAGE_GAP else None
+    counted = company(state)[:SILENT_TURNS]
+    return None if counted and now - counted[-1] < MESSAGE_GAP else 'message'
 
 
 def required_action(state, performance=None, margin=MOOD_MARGIN):
@@ -394,6 +412,18 @@ def stage_seconds(stages, face=WINK):
     if total > 86400:
         raise ValueError('Plan exceeds one day')
     return total
+
+
+def doing(mood, now, after=0):
+    """What a mood has the character do so many seconds from now: action, expression and look. A mood that has no start
+    begins now. The last stage goes on."""
+    began = mood.get('startedAt')
+    seconds = after + (now-began if type(began) is int and type(now) is int else 0)
+    for stage in mood.get('stages') or (mood,):
+        if seconds < stage.get('duration', 0):
+            break
+        seconds -= stage.get('duration', 0)
+    return {k: stage[k] for k in ('action', 'expression', 'look') if k in stage}
 
 
 def check_hold(hold, face=WINK):
@@ -510,9 +540,20 @@ def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outco
     local = lambda at: datetime.fromtimestamp(at, where)
     clock = local(now)
     hush = bool(seen['quiet'] and seen['quiet']['active'])
-    inbox = [dict(question=r.get('text'), status=r['status'],
-                  **({'answer': {k: r['answer'][k] for k in ('label','plannedReply','plannedReaction') if k in r['answer']}}
-                     if r.get('answer') else {})) for r in results]
+    pending = {r['id'] for r in results}
+    sent = {r['id']: r['at'] for r in rows if r.get('id') in pending} if pending else {}
+    inbox = []
+    for result in results:
+        item = dict(question=result.get('text'), status=result['status'])
+        if result['id'] in sent:
+            item['question_sent_at'] = local(sent[result['id']]).strftime('%Y-%m-%d %H:%M')
+        answer = result.get('answer')
+        if answer:
+            item['answer'] = {k: answer[k] for k in ('label','plannedReply','plannedReaction') if k in answer}
+            # An offline watch can deliver an answer hours after the press.
+            if answer.get('answeredAt') is not None:
+                item['answer']['relay_received_at'] = local(answer['answeredAt']).strftime('%Y-%m-%d %H:%M')
+        inbox.append(item)
     press = None if hush else greeting_offer(state, [])
     if press:
         press = {k: press[k] for k in ('requestId', 'minutesAgo')}
@@ -528,8 +569,18 @@ def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outco
         return ' '.join(filter(None, (local(row['at']).strftime('%m-%d %H:%M'), row['text'],
                                      '['+'/'.join(row['choices'])+']' if row.get('choices') else '',
                                      '(prepared)' if row.get('prepared') else '', outcome(row))))
-    pending = {r['id'] for r in results}
-    history = [line(r) for r in rows[-12:] if r.get('id') not in pending]
+    recent = [r for r in rows[-12:] if r.get('id') not in pending]
+    # A busy evening can crowd out the one thing the wearer chose. Keep it in
+    # chronological order for one more local day, never as a new request.
+    if len(rows) > 12 and not any(r.get('answer') for r in recent):
+        # Use the relay's original order even for two questions in the same
+        # second. A late delivery cannot make an older choice more recent.
+        awaiting = {r['id'] for r in results if r.get('answer')}
+        choice = next((r for r in reversed(rows) if r.get('answer') or r.get('id') in awaiting), None)
+        if (choice and choice.get('id') not in pending and awaiting <= sent.keys()
+                and choice['at'] <= now and local(choice['at']).date() >= clock.date() - timedelta(days=1)):
+            recent = [choice] + recent[-11:]
+    history = [line(r) for r in recent]
     notes = dict(summary=summary, today=[line(r) for r in today if not r.get('summary')][-12:], jokes=bond.get('jokes', []))
     # Keep whole facts, newest first in the budget. Never truncate answers.
     while sum(map(len, notes['today'])) > 1350:
@@ -542,9 +593,10 @@ def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outco
     return dict(turn_id=turn_key(ref, state, results), local_time=clock.strftime('%Y-%m-%d %a %H:%M'), timezone=timezone,
                 quiet=seen['quiet'] and seen['quiet']['window'], quiet_now=hush,
                 next='wait' if hush else 'reply' if due == 'reply' else 'speak' if due else 'perform' if mood else 'optional',
-                required=due, mood_due=mood, waiting=waiting(state), inbox=inbox, greeting=press, notes=notes,
+                required=due, **({'silent_left': silent_left(state)} if due == 'message' else {}), mood_due=mood,
+                waiting=waiting(state), inbox=inbox, greeting=press, notes=notes,
                 history=history, avoid=avoid, watch=dict(level=seen['level'], replies=seen['canBranch'], reactions=seen['canReact'],
-                    look=look and look.get('name'), mood={k:v for k,v in (seen.get('performance') or {}).items() if k in ('action','expression','look')},
+                    look=look and look.get('name'), mood=doing(seen.get('performance') or {}, now),
                     interactions=played and {k:played[k] for k in (*PLAYED,'saw') if k in played}))
 
 
@@ -578,7 +630,7 @@ def watch_plan(fields, turn, can, face):
         raise ValueError('greeting_changed')
     content = {k:v for k,v in fields.items() if k not in ('turn_id','note','summary','bond')}
     speech = 'text' in content
-    if not speech and turn['required']:
+    if not speech and turn['required'] and not turn.get('silent_left'):
         raise ValueError('message_due')
     if not set(content) & {'text','vibe','stages','action','expression','look','hold','duration'}:
         raise ValueError('empty_update')
@@ -605,8 +657,8 @@ def watch_plan(fields, turn, can, face):
                 filled = next((k for k in ('curious','focused','teasing',*ready) if k in ready and k not in previous), next(iter(ready)))
                 mood['vibe'] = filled
             else:
-                filled = next(iter(can['actions']))
-                mood.update(action=filled, duration=VIBE_LASTS)
+                mood.update(action=next(iter(can['actions'])), duration=VIBE_LASTS)
+                filled = None if 'action' in content else mood['action']
         if mood:
             for key in ('action', 'expression'):
                 # The first swim after a line must not reverse an explicit approach or retreat.

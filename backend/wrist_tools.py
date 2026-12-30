@@ -43,7 +43,7 @@ STATUS_HINTS = {401: HINTS['unauthorized'], 404: 'Run turn; that item or route d
                 409: 'The relay state changed. Run turn before writing again.', 410: 'That item is gone. Run turn.',
                 422: 'The relay rejected the content. Compare it with the options from turn.',
                 429: HINTS['question_frequency_limit'], 503: HINTS['storage_unavailable']}
-from wrist_core import PLAYED, VIBES, vibes, message_due, PROTOCOL, COMMON_LIMITS, WRITE, SPOKEN, CHECK_GAP, MESSAGE_GAP, MOOD_AHEAD, MOOD_FRESH, MOOD_MARGIN, LATER_FIRST, LATER_LAST, LATER_LIMIT, LATER_PLAN, LATER_STEP, LEVEL, REPLY_LIMIT, face_of, pair_keys, abilities, unsupported, check_hold, check_later, available_gestures, next_step, next_reason, required_action, satisfies, MOOD_MINIMUM, resolve_gesture, stage_seconds, display_profile, letters_note, dialogue, greeting_offer, quiet_window, in_quiet
+from wrist_core import doing, PLAYED, VIBES, vibes, message_due, PROTOCOL, COMMON_LIMITS, WRITE, SPOKEN, CHECK_GAP, MESSAGE_GAP, MOOD_AHEAD, MOOD_FRESH, MOOD_MARGIN, LATER_FIRST, LATER_LAST, LATER_LIMIT, LATER_PLAN, LATER_STEP, LEVEL, REPLY_LIMIT, face_of, pair_keys, abilities, unsupported, check_hold, check_later, available_gestures, next_step, next_reason, required_action, satisfies, MOOD_MINIMUM, resolve_gesture, stage_seconds, display_profile, letters_note, dialogue, greeting_offer, quiet_window, in_quiet
 
 
 def require(ok, message):
@@ -266,8 +266,18 @@ def zone(name):
 
 
 def save_settings(fields):
-    """Store quiet hours as {"quiet": "23:00-07:00", "timezone": "Asia/Tokyo"}. {} clears them."""
-    require(isinstance(fields, dict) and not fields.keys()-{'quiet', 'timezone'}, 'Settings take quiet and timezone')
+    """Store quiet hours as {"quiet": "23:00-07:00", "timezone": "Asia/Tokyo"}. {} clears them. "language" is what the
+    lines on the watch are written in. Given alone it leaves the hours, and without it the old one stays."""
+    require(isinstance(fields, dict) and not fields.keys()-{'quiet', 'timezone', 'language'}, 'Settings take quiet, timezone and language')
+    old = load_settings()
+    if set(fields) == {'language'}:
+        fields = dict(old, **fields)
+    elif 'language' in old:
+        fields = dict({'language': old['language']}, **fields)
+    if 'language' in fields:
+        name = fields['language']
+        require(isinstance(name, str) and name.isprintable() and 2 <= len(name.strip()) <= 60,
+                'language takes up to 60 characters, the script included, such as "Traditional Chinese"')
     if 'quiet' in fields:
         quiet_window(fields['quiet'])
         require('timezone' in fields, 'quiet needs a timezone')
@@ -493,7 +503,13 @@ def moment(state):
 
 def observe(margin=MOOD_AHEAD):
     # When Muse noted something in any chat. Only a tool with a place for notes knows it.
-    state=dict(read('context'),notes=getattr(client,'noted',list)())
+    # Mood receipts have a requestId, but no interaction id. A retry keeps its original time.
+    acted = {}
+    for row in recent(0):
+        if (row.get('op') == 'act' and 'error' not in row and row.get('at')
+                and row.keys() & {'vibe', 'duration', 'stages'}):
+            acted.setdefault(row.get('requestId') or row['at'], row['at'])
+    state=dict(read('context'),notes=getattr(client,'noted',list)(),acted=list(acted.values()))
     results=read('results')['results']
     info=client.call('/interactions/express')  # What the watch reported at its last sync.
     return observed(state,results,info,quiet_status(state.get('now')),margin)
@@ -761,6 +777,50 @@ def turn():
                 recent=recent(),steps=steps(seen))
 
 
+def carry_on(fields, performance, now, can, sends):
+    """Lines without an action go on with the mood, so that the cup or the nap does not vanish while the character
+    speaks. One written ahead takes the stage of its own time. performance: the mood on the watch. sends: what writes
+    returned for these fields. Returns them filled in, and what that added to the message."""
+    *moods,(op,_,_,body)=sends
+    if op=='act' or 'duration' in body:
+        return fields,{}
+    mood=moods[0][3] if moods else performance or {}
+
+    def pose(part):
+        own=doing(mood,now,part.get('after',0))
+        if part.keys()&{'action','gesture'} or own.get('action') not in can['actions']:
+            return {}
+        return {k:own[k] for k in ('action','expression') if k in own and k not in part and own[k] in can[k+'s']}
+    added=pose(fields)
+    filled=dict(fields,**added)
+    if 'later' in body:
+        filled['later']=[dict(line,**pose(line)) for line in fields['later']]
+    return filled,added
+
+
+def stable_pose(op, fields, seen, can):
+    """Pin only inferred poses before sending. A retry can arrive after the mood has changed."""
+    sends = writes(op, fields, can)
+    if op == 'act' or 'duration' in sends[-1][3] or not client.KEY.is_file():
+        return carry_on(fields, seen['performance'], seen['state'].get('now'), can, sends)
+    command = {k:v for k,v in fields.items() if k != 'turn'}
+    key = hashlib.sha256(json.dumps([client.REF, op, command], sort_keys=True).encode()).hexdigest()
+    with alone():
+        rows = saved('poses.jsonl')
+        match = next((row for row in reversed(rows) if row.get('key') == key), None)
+        if match is None:
+            filled, added = carry_on(fields, seen['performance'], seen['state'].get('now'), can, sends)
+            later = [{k:v for k,v in new.items() if k not in old and k in ('action','expression')}
+                     for old,new in zip(fields.get('later', ()), filled.get('later', ()))]
+            # Store no message text, answers or persona. Match the retention of the local journal.
+            write_rows('poses.jsonl', (rows + [dict(key=key, added=added, later=later)])[-JOURNAL_LIMIT:])
+            return filled, added
+    filled = dict(fields, **match['added'])
+    if 'later' in fields:
+        filled['later'] = [dict(line, **pose) for line,pose in zip(fields['later'], match['later'], strict=True)]
+    return filled, match['added']
+
+
 def refuse_until_performed(op, fields=None, sends=()):
     """Refuse silence, or a message without a mood while the character needs one. The watch gets no messages in quiet
     hours. sends: what writes returned for this command. Returns the observation."""
@@ -960,7 +1020,8 @@ def run(op, fields=None, item=None):
     if op in WRITE:
         seen=refuse_until_performed(op,fields,writes(op,fields))
         can=abilities(seen['level'],face_data())
-        sends=writes(op,fields,can)  # Again, with what this watch can show.
+        fields,added=stable_pose(op,fields,seen,can)
+        sends=writes(op,fields,can)
         for _,_,_,body in sends:
             check_supported(can,body)
         parts=[body,*body.get('later',())]
@@ -979,7 +1040,7 @@ def run(op, fields=None, item=None):
         looked()
         return dict(target=profile()['target'],status='accepted',requestId=body['requestId'],
                     id=sent.get('id',sent.get('interactionId')),expiresAt=sent.get('expiresAt'),
-                    **(dict(next=HELD) if sent.get('held') else {}))
+                    **added,**(dict(next=HELD) if sent.get('held') else {}))
     result=read(op,item)
     if op=='ack':
         note(dict(op='ack',id=item))

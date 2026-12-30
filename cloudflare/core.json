@@ -1,8 +1,8 @@
 {
- "core": "636c4be78c29c8f0ce5ef5bd3e7b937ea7498186",
+ "core": "4ef7b76d957d76a0891759e85f3d4c1ecda4c878",
  "faces": {
-  "lulu": "d7cbf24790c026c41402223ec089d4cb6c8bd5ae",
-  "jolly": "bc720c891379cd8e889245b8ca2462960a57364f"
+  "lulu": "76541818e5849d73604abbabce941a64d0b40312",
+  "jolly": "139b8ca1ddec095c8453aaace310978704eb6869"
  },
  "files": [
   "cloudflare/faces.mjs",

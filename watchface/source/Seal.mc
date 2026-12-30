@@ -34,14 +34,14 @@ import Toybox.Lang;
         :toRepresentation=>StringUtil.REPRESENTATION_BYTE_ARRAY,:encoding=>StringUtil.CHAR_ENCODING_UTF8});
 }
 // A new key pair for a new pairing. The public half goes out with the code.
-function newKeys(){
+(:extendedCode) function newKeys(){
     var pair=new Cryptography.KeyPair({:algorithm=>Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1});
     saveKey("private",toBase64(pair.getPrivateKey().getBytes()));
     saveKey("public",toBase64(flipped(pair.getPublicKey().getBytes())));
 }
 // Twelve letters that stand for the public key of this watch. They go to the assistant by the phone camera and never
 // through the relay, so a key that the relay puts in its place does not fit them. "" before there is a key.
-function keyPrint(){
+(:extendedCode) function keyPrint(){
     var key=readKey("public"),out="";
     if(key==null){return out;}
     var b=signed(letters("sidepal code 1"),[toBytes(key)]);
@@ -52,7 +52,7 @@ function keyPrint(){
     return out;
 }
 // The assistant's public key came with the credential. From now on both sides have the same two keys.
-(:background) function agreeKeys(theirs){
+(:background :extendedCode) function agreeKeys(theirs){
     var curve=Cryptography.KEY_PAIR_ELLIPTIC_CURVE_SECP256R1;
     var mine=new Cryptography.KeyPair({:algorithm=>curve,:privateKey=>toBytes(readKey("private"))});
     var other=toBytes(theirs);
@@ -65,7 +65,7 @@ function keyPrint(){
     dropKey("private");
 }
 // Puts the words back into a message. False when they were changed on the way or belong to another pairing.
-(:background) function openWords(item){
+(:background :extendedCode) function openWords(item){
     var keys=readKey("seal");
     var text=item["text"];
     if(keys==null || text==null){return keys!=null || text==null || text.find("s1.")!=0;}

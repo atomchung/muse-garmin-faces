@@ -85,7 +85,7 @@ class Tank extends WristController {
 
     // ---- What the shared rules ask ----
 
-    function zone(x,y){return y<145 ? :header : (y>=389 ? :footerArea : :character);}
+    function zone(x,y){return y<132 ? :header : (y>=FOOT-15 ? :footerArea : :character);}
     // Only the last painted frame counts. The timer can advance before onUpdate.
     var buttonsReady=false;
     function hitChoice(x,y){
@@ -94,9 +94,12 @@ class Tank extends WristController {
     }
     function hitMore(x,y){return y>=HEAD+H_HIGH/2 && y<(opened?346:214);} // The hint above the bubble too.
     function hitWords(x,y){return (x-227).abs()<=wordsHalf+24 && y>=350;}
+    // All that is under the time: each number up to the middle of the gap beside it. The steps open nothing.
     function metricAt(x,y){
-        if(y>=380 && words==null && x<211){return Complications.COMPLICATION_TYPE_HEART_RATE;}
-        return y<100 && x>=250?Complications.COMPLICATION_TYPE_BATTERY:null;
+        if(y<=TABLE || words!=null){return null;}
+        var at=places(),half=BETWEEN/2;
+        if(x<at[1]-half){return Complications.COMPLICATION_TYPE_HEART_RATE;}
+        return x>=at[2]-half?Complications.COMPLICATION_TYPE_BATTERY:null;
     }
     function newPerformance(){return new JollyMood();}
     function awake(){
@@ -266,9 +269,14 @@ class Tank extends WristController {
     }
     // Each sign of the time, and where its middle is.
     var signs=[];
+    var digitLayout=null;   // What the one layout kept was made from, and its marks.
     function spell(widths,gap){
         var date=System.getClockTime();
-        var s=clock(date.hour,date.min,System.getDeviceSettings().is24Hour);
+        spellTime(date.hour,date.min,System.getDeviceSettings().is24Hour,widths,gap);
+    }
+    function spellTime(hour,min,is24,widths,gap){
+        if(digitLayout!=null && digitLayout[0]==hour && digitLayout[1]==min && digitLayout[2]==is24 && digitLayout[3]==widths && digitLayout[4]==gap && digitLayout[5]==life.marks){return;}
+        var s=clock(hour,min,is24);
         var all=-gap;signs=[];
         for(var i=0;i<s.length();i++){
             var c=s.substring(i,i+1);var n=c.equals(":")?10:c.toNumber();
@@ -277,6 +285,7 @@ class Tank extends WristController {
         var at=227-all/2;var marks=[];
         for(var i=0;i<signs.size();i++){marks.add(at+widths[signs[i]]/2.0);at+=widths[signs[i]]+gap;}
         life.mark(marks);
+        digitLayout=[hour,min,is24,widths,gap,marks];
     }
     // The time as a wall that Jolly is behind, and what the table shows of it.
     function wall(dc){
@@ -330,12 +339,8 @@ class Tank extends WristController {
     // ---- Words and numbers ----
 
     // Date, battery, heart and steps are made of the same stuff as the time. See letters.py.
-    const DATE=70,FOOT=404,TOP_HALF=146,FOOT_HALF=120,LEAST=108,BESIDE_IT=4,SPACE=5;
-    // Both rows are as wide as the time, as far as the round glass lets them.
-    function room(most){
-        var end=signs.size()-1;var half=(life.marks[end]-227+D_WIDE[signs[end]]/2).toNumber();
-        return half>most?most:(half<LEAST?LEAST:half);
-    }
+    // The date is right over Jolly's head, and everything else that is a number is one row under the time.
+    const DATE=78,FOOT=392,BETWEEN=22,BESIDE_IT=4,SPACE=9;
     var smallArt=new [2];
     function letter(dc,x,y,i,wide){dc.cut(x,y-I_MIDDLE,wide,I_HIGH,I_LEFT[i],picture(smallArt,0,[Rez.Drawables.Info]));}
     // From x on, the middle of the numbers at y. Where it ends.
@@ -388,6 +393,11 @@ class Tank extends WristController {
     }
     // The condensed fonts have no Chinese.
     function label(s,latin){return useDeviceFont(s)?fine:latin;}
+    // A reading from the history can be shown for up to 15 minutes. `now` is in seconds.
+    function pastRate(sample,now){
+        if(sample==null || sample.heartRate==null || sample.heartRate<=0 || sample.heartRate>=255 || sample.when==null || now-sample.when.value()>900){return "--";}
+        return sample.heartRate.toString();
+    }
     function vitals(){
         hr="--";steps="--";
 
@@ -395,7 +405,7 @@ class Tank extends WristController {
         if(a!=null && a.steps!=null){steps=a.steps.toString();}
         var info=Activity.getActivityInfo();
         if(info!=null && info.currentHeartRate!=null){hr=info.currentHeartRate.toString();}
-        else{var sample=ActivityMonitor.getHeartRateHistory(1,true).next();if(sample!=null && sample.heartRate!=null && sample.heartRate>0 && sample.heartRate<255){hr=sample.heartRate.toString();}}
+        else{hr=pastRate(ActivityMonitor.getHeartRateHistory(1,true).next(),Time.now().value());}
     }
     function metrics(){
         vitals();
@@ -431,22 +441,12 @@ class Tank extends WristController {
         letters(dc,x+I_WIDE[own]+BESIDE_IT,y,battery.toString());
     }
     function cellWide(){return I_WIDE[I_CELL]+BESIDE_IT+breadth(battery.toString());}
-    // The date begins where the time does, the battery ends with it, and the day of the week is above its colon.
-    function ends(dc,half,dx,dy){
-        var date=Time.Gregorian.info(Time.now(),Time.FORMAT_SHORT);
-        var day=dayOnly(date),name=dayName(date);
-        letters(dc,227-half+dx,DATE+dy,day);letters(dc,227+dx-breadth(name)/2,DATE+dy,name);cell(dc,227+half+dx-cellWide(),DATE+dy);
+    // Behind Jolly, so it may pass before it.
+    function today(dc){
+        var s=dateLine(Time.Gregorian.info(Time.now(),Time.FORMAT_SHORT));
+        letters(dc,227+life.slip-breadth(s)/2,DATE,s);
     }
-    // What the date has besides the numbers.
-    function dayName(date){
-        var s=dateLine(date),out="";
-        for(var i=0;i<s.length();i++){
-            var c=s.substring(i,i+1);
-            if("0123456789/ ".find(c)==null){out+=c;}
-        }
-        return out;
-    }
-    // With a message all three are one row, and a hint has its own place between that and the bubble.
+    // With a message the date, the time and the battery are one row, and a hint has its own place between that and the bubble.
     const HEAD=54,GAP=13;
     function heading(dc,hint){
         var date=Time.Gregorian.info(Time.now(),Time.FORMAT_SHORT);
@@ -467,7 +467,7 @@ class Tank extends WristController {
     }
     // At rest Jolly sleeps on larger digits, in the first hour on its arms and in the next one on its side. One pixel in
     // four is lit and every minute it is another one, so nothing burns in. Under that, the small signs have every other row.
-    const REST_ROW=374,REST_GAP=14;
+    // The time stands on the same edge as before, and the row under it stays too.
     function rest(dc){
         var time=System.getClockTime();var i=time.hour%2;
         dc.place(NAP_X[i],NAP_Y[i],WatchUi.loadResource([Rez.Drawables.Nap0,Rez.Drawables.Nap1][i]));
@@ -478,10 +478,8 @@ class Tank extends WristController {
             dc.cut(life.marks[k].toNumber()-R_WIDE[n]/2,(n==10?R_TABLE-8:R_TABLE)-R_HIGH[n],R_WIDE[n],R_HIGH[n],R_LEFT[n],art);
         }
         spell(D_WIDE,6);
-        var date=Time.Gregorian.info(Time.now(),Time.FORMAT_SHORT);
-        var day=dayOnly(date),name=dayName(date);
-        var x=227-(breadth(day)+breadth(name)+cellWide()+2*REST_GAP)/2;
-        x=letters(dc,x,REST_ROW,day)+REST_GAP;x=letters(dc,x,REST_ROW,name)+REST_GAP;cell(dc,x,REST_ROW);
+        var s=dateLine(Time.Gregorian.info(Time.now(),Time.FORMAT_SHORT));
+        cell(dc,letters(dc,227-(breadth(s)+BETWEEN+cellWide())/2,FOOT,s)+BETWEEN,FOOT);
         dc.weave(time.min,R_TABLE+4);
     }
     // One dot for each page, and this one is lit.
@@ -555,28 +553,28 @@ class Tank extends WristController {
         // Wider than this, its corners would be off the glass.
         var tight=half>FITS-10;
         wordsHalf=half>FITS-18?FITS:half+18;
-        dc.slab(227-wordsHalf,384,wordsHalf*2,PILL_HIGH,PILL_HIGH/2,clay(SAY_PILL));
-        if(tight){dc.shrink(227,404,f,s,2*(FITS-10),INK,0xFFF1D8);}else{txt(dc,227,404,f,s,INK);}
+        dc.slab(227-wordsHalf,FOOT-20,wordsHalf*2,PILL_HIGH,PILL_HIGH/2,clay(SAY_PILL));
+        if(tight){dc.shrink(227,FOOT,f,s,2*(FITS-10),INK,0xFFF1D8);}else{txt(dc,227,FOOT,f,s,INK);}
     }
-    // Centre the icon and its value together. Reserve space for five digits on either side.
-    const COLUMN=73;
-    function groupStart(icon,value){
-        var width=I_WIDE[icon]+BESIDE_IT+breadth(value);
-        var offset=COLUMN-width/2;
-        if(offset+width>FOOT_HALF){offset=FOOT_HALF-width;}
-        return 227+life.slip+(icon==I_STEPS?offset:-offset-width);
+    // Heart, steps and battery are one line in the middle, with the same gap between them. Where each begins, and the end.
+    function places(){
+        var wide=[I_WIDE[I_HEART]+BESIDE_IT+breadth(hr),I_WIDE[I_STEPS]+BESIDE_IT+breadth(steps),cellWide()];
+        var x=227-(wide[0]+wide[1]+wide[2]+2*BETWEEN)/2;var out=[x];
+        for(var i=0;i<3;i++){x+=wide[i]+BETWEEN;out.add(i<2?x:x-BETWEEN);}
+        return out;
     }
     // The heart beats as fast as yours, and the row jumps when Jolly lands.
     function footer(dc){
         // It gets out of the way before the time does.
         var y=FOOT+life.row+(life.scene==UP?life.beat*22:0);
-        var x=groupStart(I_HEART,hr);
-        var beat=hr.toNumber();
+        var at=places();
+        var x=at[0]+life.slip;var beat=hr.toNumber();
         if(beat!=null && beat>30 && System.getTimer()%(60000/beat)<170){letter(dc,x-(I_WIDE[I_BEAT]-I_WIDE[I_HEART])/2,y,I_BEAT,I_WIDE[I_BEAT]);}
         else{letter(dc,x,y,I_HEART,I_WIDE[I_HEART]);}
         letters(dc,x+I_WIDE[I_HEART]+BESIDE_IT,y,hr);
-        x=groupStart(I_STEPS,steps);
+        x=at[1]+life.slip;
         letter(dc,x,y,I_STEPS,I_WIDE[I_STEPS]);letters(dc,x+I_WIDE[I_STEPS]+BESIDE_IT,y,steps);
+        cell(dc,at[2]+life.slip,y);
     }
     function onUpdate(screen){
         buttonsReady=false;
@@ -594,7 +592,7 @@ class Tank extends WristController {
         if(life.glow==0){glowArt=null;}
         var on=reading();var asks=on && cue["choices"]!=null;
         // Alone the date is behind Jolly. With a message the hint depends on the bubble, so it comes after that.
-        if(!on){spell(D_WIDE,6);ends(dc,room(TOP_HALF),life.slip,0);}
+        if(!on){spell(D_WIDE,6);today(dc);}
         if(opened){sheet(dc);}else{drawJolly(dc);}
         if(opened){heading(dc,holdHint());drewCue();return;}
         if(on){
