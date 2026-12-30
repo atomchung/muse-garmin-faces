@@ -21,13 +21,11 @@ ACTIONS = dict(
     nuzzle='Turns to the user, comes close, nuzzles and swims back. The expression shows afterwards.',
     feed='Eats a pellet. The expression shows afterwards.',
 )
-# Background, fish colour and accessory in one name.
+# Sea and lighting under one name.
 LOOKS = dict(
     day='Plain sea in daylight. The user has just got up, or you want to end an earlier look.',
     eve='Evening sea at sunset. The user winds down after the day, or tells you about a sunset or a walk home.',
     night='Night sea. The user says they are going to bed or taking a nap. Suits sleepy.',
-    pool='Swimming pool, a yellow fish in a swim ring and sunglasses. The user is off or happy: work is done, a deadline is met, a weekend, a holiday, good news, after a workout they told you about.',
-    vinyl='Spinning record, a cream fish with headphones. The user is busy concentrating, racing a deadline, listening to music or wants to be left alone. Suits deadpan, raise_brow, suppress_laugh or resigned. Not for anger.',
 )
 # What the watch wears from each hour of the day while Muse has not chosen a look.
 LOOK_HOURS = ((6, 'day'), (17, 'eve'), (19, 'night'))
@@ -39,7 +37,7 @@ SIGHTS = dict(whale='A whale glided past far behind; the character hid on the se
               bottle='A message in a bottle drifted past; the character pushed it with its nose.')
 # A watch reports its level with every sync. Raise it, here and in Sync.mc, when a face learns a name.
 LEVEL = 2
-SINCE = dict(dash=1, nuzzle=1, feed=1, day=1, night=1, pool=1, vinyl=1, more=1, hold=1,
+SINCE = dict(dash=1, nuzzle=1, feed=1, day=1, night=1, more=1, hold=1,
              melt=2, play_dead=2, peek_dead=2, eve=2)
 
 
@@ -236,14 +234,15 @@ def dialogue(fields, limits, reply_limit=0, op=None):
 
 
 # The assistant's computer goes to sleep a few minutes after its last use, and the hook sleeps with it. On a day when nobody
-# opens the chat, only the schedule wakes it, every five hours. So whatever it sends also covers the time until then, and
-# whatever it says while awake comes before what it wrote ahead.
+# opens the chat, only the schedule wakes it, once an hour. So whatever it sends also covers the time until then, with room
+# for missed hours, and whatever it says while awake comes before what it wrote ahead.
 CHECK_GAP = 900          # Outside quiet hours the assistant looks at the watch this often.
 MOOD_MARGIN = 600        # The hook wakes the assistant for a mood that is due within this many seconds.
 MOOD_AHEAD = CHECK_GAP + MOOD_MARGIN  # Once awake it replaces one that is due before the next look, which saves a wake-up.
 MOOD_FRESH = 5400        # An assistant that is awake replaces a mood of this age. Longer than MOOD_AHEAD, or it is due again at once.
-MOOD_MINIMUM = 19800     # A required mood lasts until the schedule's next turn. What comes after MOOD_FRESH plays only while the assistant sleeps.
+MOOD_MINIMUM = 19800     # A required mood outlasts a few missed wake-ups of the hourly schedule. What comes after MOOD_FRESH plays only while the assistant sleeps.
 MESSAGE_GAP = 1800       # It speaks again this long after a message that is no longer waiting.
+SILENT_TURNS = 2         # So many moods in a row may stand in for a due message, each for MESSAGE_GAP.
 NEWS_SETTLED = 120       # It goes on from something it noted this long afterwards, so that several notes make one message.
 LATER_LIMIT = 4          # Lines that one message may carry for the time when the assistant sleeps.
 LATER_FIRST = MESSAGE_GAP + CHECK_GAP  # None goes out earlier. An assistant that is awake has spoken by then.
@@ -265,11 +264,29 @@ def waiting(state):
     return bool(last and last['open'] and not last['shown'])
 
 
+def company(state):
+    """When the assistant kept the user company without words since a message was due. A line written ahead leaves one due at once."""
+    last = state['lastMessage']
+    due = last['at'] + (0 if last.get('prepared') else MESSAGE_GAP)
+    counted = []
+    for at in state.get('acted', ()):
+        if at >= due:
+            counted.append(at)
+            due = at + MESSAGE_GAP
+    return counted
+
+
+def silent_left(state):
+    """How many more moods may stand in for the message that is due. Nothing does before the first words, or where nobody
+    keeps count of the moods."""
+    return max(0, SILENT_TURNS-len(company(state))) if state.get('lastMessage') and 'acted' in state else 0
+
+
 def message_due(state):
     """What the character has to say now: 'reply' once the user picked an option, 'news' when the assistant noted
     something after its last message, 'message' when no message waits to be seen and the last one is MESSAGE_GAP old,
     or None. A line written ahead does not count as speaking. Only a relay where a new message replaces the open
-    one reports lastMessage. notes: when the assistant noted something."""
+    one reports lastMessage. notes: when the assistant noted something. acted: when it changed the mood without a word."""
     now, last, answered = (state.get(k) for k in ('now', 'lastMessage', 'lastAnsweredAt'))
     if 'lastMessage' not in state or type(now) is not int:
         return None
@@ -278,11 +295,12 @@ def message_due(state):
     news = [at for at in state.get('notes', ()) if last is None or at >= last['at']]
     if news and now - min(news) >= NEWS_SETTLED:  # The first one counts, or a long chat would put it off for good.
         return 'news'
-    if last and last.get('prepared'):
+    if last is None:
         return 'message'
-    if waiting(state):
+    if not last.get('prepared') and (waiting(state) or now - last['at'] < MESSAGE_GAP):
         return None
-    return 'message' if last is None or now - last['at'] >= MESSAGE_GAP else None
+    counted = company(state)[:SILENT_TURNS]
+    return None if counted and now - counted[-1] < MESSAGE_GAP else 'message'
 
 
 def required_action(state, performance=None, margin=MOOD_MARGIN):
@@ -394,6 +412,18 @@ def stage_seconds(stages, face=WINK):
     if total > 86400:
         raise ValueError('Plan exceeds one day')
     return total
+
+
+def doing(mood, now, after=0):
+    """What a mood has the character do so many seconds from now: action, expression and look. A mood that has no start
+    begins now. The last stage goes on."""
+    began = mood.get('startedAt')
+    seconds = after + (now-began if type(began) is int and type(now) is int else 0)
+    for stage in mood.get('stages') or (mood,):
+        if seconds < stage.get('duration', 0):
+            break
+        seconds -= stage.get('duration', 0)
+    return {k: stage[k] for k in ('action', 'expression', 'look') if k in stage}
 
 
 def check_hold(hold, face=WINK):
@@ -510,9 +540,20 @@ def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outco
     local = lambda at: datetime.fromtimestamp(at, where)
     clock = local(now)
     hush = bool(seen['quiet'] and seen['quiet']['active'])
-    inbox = [dict(question=r.get('text'), status=r['status'],
-                  **({'answer': {k: r['answer'][k] for k in ('label','plannedReply','plannedReaction') if k in r['answer']}}
-                     if r.get('answer') else {})) for r in results]
+    pending = {r['id'] for r in results}
+    sent = {r['id']: r['at'] for r in rows if r.get('id') in pending} if pending else {}
+    inbox = []
+    for result in results:
+        item = dict(question=result.get('text'), status=result['status'])
+        if result['id'] in sent:
+            item['question_sent_at'] = local(sent[result['id']]).strftime('%Y-%m-%d %H:%M')
+        answer = result.get('answer')
+        if answer:
+            item['answer'] = {k: answer[k] for k in ('label','plannedReply','plannedReaction') if k in answer}
+            # An offline watch can deliver an answer hours after the press.
+            if answer.get('answeredAt') is not None:
+                item['answer']['relay_received_at'] = local(answer['answeredAt']).strftime('%Y-%m-%d %H:%M')
+        inbox.append(item)
     press = None if hush else greeting_offer(state, [])
     if press:
         press = {k: press[k] for k in ('requestId', 'minutesAgo')}
@@ -528,8 +569,18 @@ def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outco
         return ' '.join(filter(None, (local(row['at']).strftime('%m-%d %H:%M'), row['text'],
                                      '['+'/'.join(row['choices'])+']' if row.get('choices') else '',
                                      '(prepared)' if row.get('prepared') else '', outcome(row))))
-    pending = {r['id'] for r in results}
-    history = [line(r) for r in rows[-12:] if r.get('id') not in pending]
+    recent = [r for r in rows[-12:] if r.get('id') not in pending]
+    # A busy evening can crowd out the one thing the wearer chose. Keep it in
+    # chronological order for one more local day, never as a new request.
+    if len(rows) > 12 and not any(r.get('answer') for r in recent):
+        # Use the relay's original order even for two questions in the same
+        # second. A late delivery cannot make an older choice more recent.
+        awaiting = {r['id'] for r in results if r.get('answer')}
+        choice = next((r for r in reversed(rows) if r.get('answer') or r.get('id') in awaiting), None)
+        if (choice and choice.get('id') not in pending and awaiting <= sent.keys()
+                and choice['at'] <= now and local(choice['at']).date() >= clock.date() - timedelta(days=1)):
+            recent = [choice] + recent[-11:]
+    history = [line(r) for r in recent]
     notes = dict(summary=summary, today=[line(r) for r in today if not r.get('summary')][-12:], jokes=bond.get('jokes', []))
     # Keep whole facts, newest first in the budget. Never truncate answers.
     while sum(map(len, notes['today'])) > 1350:
@@ -542,9 +593,10 @@ def companion_turn(ref, seen, rows, journal, facts, bond, where, timezone, outco
     return dict(turn_id=turn_key(ref, state, results), local_time=clock.strftime('%Y-%m-%d %a %H:%M'), timezone=timezone,
                 quiet=seen['quiet'] and seen['quiet']['window'], quiet_now=hush,
                 next='wait' if hush else 'reply' if due == 'reply' else 'speak' if due else 'perform' if mood else 'optional',
-                required=due, mood_due=mood, waiting=waiting(state), inbox=inbox, greeting=press, notes=notes,
+                required=due, **({'silent_left': silent_left(state)} if due == 'message' else {}), mood_due=mood,
+                waiting=waiting(state), inbox=inbox, greeting=press, notes=notes,
                 history=history, avoid=avoid, watch=dict(level=seen['level'], replies=seen['canBranch'], reactions=seen['canReact'],
-                    look=look and look.get('name'), mood={k:v for k,v in (seen.get('performance') or {}).items() if k in ('action','expression','look')},
+                    look=look and look.get('name'), mood=doing(seen.get('performance') or {}, now),
                     interactions=played and {k:played[k] for k in (*PLAYED,'saw') if k in played}))
 
 
@@ -578,7 +630,7 @@ def watch_plan(fields, turn, can, face):
         raise ValueError('greeting_changed')
     content = {k:v for k,v in fields.items() if k not in ('turn_id','note','summary','bond')}
     speech = 'text' in content
-    if not speech and turn['required']:
+    if not speech and turn['required'] and not turn.get('silent_left'):
         raise ValueError('message_due')
     if not set(content) & {'text','vibe','stages','action','expression','look','hold','duration'}:
         raise ValueError('empty_update')
@@ -605,8 +657,8 @@ def watch_plan(fields, turn, can, face):
                 filled = next((k for k in ('curious','focused','teasing',*ready) if k in ready and k not in previous), next(iter(ready)))
                 mood['vibe'] = filled
             else:
-                filled = next(iter(can['actions']))
-                mood.update(action=filled, duration=VIBE_LASTS)
+                mood.update(action=next(iter(can['actions'])), duration=VIBE_LASTS)
+                filled = None if 'action' in content else mood['action']
         if mood:
             for key in ('action', 'expression'):
                 # The first swim after a line must not reverse an explicit approach or retreat.
@@ -1142,8 +1194,18 @@ def toolkit(client):
 
 
     def save_settings(fields):
-        """Store quiet hours as {"quiet": "23:00-07:00", "timezone": "Asia/Tokyo"}. {} clears them."""
-        require(isinstance(fields, dict) and not fields.keys()-{'quiet', 'timezone'}, 'Settings take quiet and timezone')
+        """Store quiet hours as {"quiet": "23:00-07:00", "timezone": "Asia/Tokyo"}. {} clears them. "language" is what the
+        lines on the watch are written in. Given alone it leaves the hours, and without it the old one stays."""
+        require(isinstance(fields, dict) and not fields.keys()-{'quiet', 'timezone', 'language'}, 'Settings take quiet, timezone and language')
+        old = load_settings()
+        if set(fields) == {'language'}:
+            fields = dict(old, **fields)
+        elif 'language' in old:
+            fields = dict({'language': old['language']}, **fields)
+        if 'language' in fields:
+            name = fields['language']
+            require(isinstance(name, str) and name.isprintable() and 2 <= len(name.strip()) <= 60,
+                    'language takes up to 60 characters, the script included, such as "Traditional Chinese"')
         if 'quiet' in fields:
             quiet_window(fields['quiet'])
             require('timezone' in fields, 'quiet needs a timezone')
@@ -1369,7 +1431,13 @@ def toolkit(client):
 
     def observe(margin=MOOD_AHEAD):
         # When Muse noted something in any chat. Only a tool with a place for notes knows it.
-        state=dict(read('context'),notes=getattr(client,'noted',list)())
+        # Mood receipts have a requestId, but no interaction id. A retry keeps its original time.
+        acted = {}
+        for row in recent(0):
+            if (row.get('op') == 'act' and 'error' not in row and row.get('at')
+                    and row.keys() & {'vibe', 'duration', 'stages'}):
+                acted.setdefault(row.get('requestId') or row['at'], row['at'])
+        state=dict(read('context'),notes=getattr(client,'noted',list)(),acted=list(acted.values()))
         results=read('results')['results']
         info=client.call('/interactions/express')  # What the watch reported at its last sync.
         return observed(state,results,info,quiet_status(state.get('now')),margin)
@@ -1637,6 +1705,50 @@ def toolkit(client):
                     recent=recent(),steps=steps(seen))
 
 
+    def carry_on(fields, performance, now, can, sends):
+        """Lines without an action go on with the mood, so that the cup or the nap does not vanish while the character
+        speaks. One written ahead takes the stage of its own time. performance: the mood on the watch. sends: what writes
+        returned for these fields. Returns them filled in, and what that added to the message."""
+        *moods,(op,_,_,body)=sends
+        if op=='act' or 'duration' in body:
+            return fields,{}
+        mood=moods[0][3] if moods else performance or {}
+
+        def pose(part):
+            own=doing(mood,now,part.get('after',0))
+            if part.keys()&{'action','gesture'} or own.get('action') not in can['actions']:
+                return {}
+            return {k:own[k] for k in ('action','expression') if k in own and k not in part and own[k] in can[k+'s']}
+        added=pose(fields)
+        filled=dict(fields,**added)
+        if 'later' in body:
+            filled['later']=[dict(line,**pose(line)) for line in fields['later']]
+        return filled,added
+
+
+    def stable_pose(op, fields, seen, can):
+        """Pin only inferred poses before sending. A retry can arrive after the mood has changed."""
+        sends = writes(op, fields, can)
+        if op == 'act' or 'duration' in sends[-1][3] or not client.KEY.is_file():
+            return carry_on(fields, seen['performance'], seen['state'].get('now'), can, sends)
+        command = {k:v for k,v in fields.items() if k != 'turn'}
+        key = hashlib.sha256(json.dumps([client.REF, op, command], sort_keys=True).encode()).hexdigest()
+        with alone():
+            rows = saved('poses.jsonl')
+            match = next((row for row in reversed(rows) if row.get('key') == key), None)
+            if match is None:
+                filled, added = carry_on(fields, seen['performance'], seen['state'].get('now'), can, sends)
+                later = [{k:v for k,v in new.items() if k not in old and k in ('action','expression')}
+                         for old,new in zip(fields.get('later', ()), filled.get('later', ()))]
+                # Store no message text, answers or persona. Match the retention of the local journal.
+                write_rows('poses.jsonl', (rows + [dict(key=key, added=added, later=later)])[-JOURNAL_LIMIT:])
+                return filled, added
+        filled = dict(fields, **match['added'])
+        if 'later' in fields:
+            filled['later'] = [dict(line, **pose) for line,pose in zip(fields['later'], match['later'], strict=True)]
+        return filled, match['added']
+
+
     def refuse_until_performed(op, fields=None, sends=()):
         """Refuse silence, or a message without a mood while the character needs one. The watch gets no messages in quiet
         hours. sends: what writes returned for this command. Returns the observation."""
@@ -1836,7 +1948,8 @@ def toolkit(client):
         if op in WRITE:
             seen=refuse_until_performed(op,fields,writes(op,fields))
             can=abilities(seen['level'],face_data())
-            sends=writes(op,fields,can)  # Again, with what this watch can show.
+            fields,added=stable_pose(op,fields,seen,can)
+            sends=writes(op,fields,can)
             for _,_,_,body in sends:
                 check_supported(can,body)
             parts=[body,*body.get('later',())]
@@ -1855,7 +1968,7 @@ def toolkit(client):
             looked()
             return dict(target=profile()['target'],status='accepted',requestId=body['requestId'],
                         id=sent.get('id',sent.get('interactionId')),expiresAt=sent.get('expiresAt'),
-                        **(dict(next=HELD) if sent.get('held') else {}))
+                        **added,**(dict(next=HELD) if sent.get('held') else {}))
         result=read(op,item)
         if op=='ack':
             note(dict(op='ack',id=item))
@@ -2288,6 +2401,70 @@ def check_bond(value, choices=()):
     return value
 
 
+# Who Muse is on the wrist, by its own account. Whoever the hook wakes knows neither the chat nor the user, so every turn
+# brings this along. It stays on this computer.
+PERSONA = dict(who=80, draw=160, life=120, voice=120, never=120, asked=160)
+MOMENTS, MOMENT_LIMIT = ('done', 'chose', 'busy', 'away', 'nothing', 'low'), 90
+PERSONA_GUIDE = dict(
+    aim='Decide who you are on this person\'s wrist. One question settles whether it is good: would they raise the wrist to see what you '
+        'are up to, and want to answer you? Write it from what you know about them, in the language they read. If you already keep a '
+        'personality or preferences for the watch, start from those. This takes their place.',
+    who='One sentence: who you are to this person, with an attitude of your own.',
+    draw='What makes this person look and answer: what they laugh at, what they cannot leave without a reply, what they like to be teased '
+         'about, and what makes them put the wrist down.',
+    life='What you want or are working on by yourself on the watch. It can move on from day to day and a body can show it, so that there '
+         'is something new to look at when nothing happened to them.',
+    voice='How your sentences are built, so that they could tell yours from any other assistant\'s.',
+    moments='An object with done (they just finished or ate something), chose (they picked an answer), busy (they are in the middle of '
+            'something), away (they have not looked for long), nothing (there is no news) and low (they are tired or down). For each: how '
+            'you react, how your body shows it, and one short line for the tone, or that you keep quiet.',
+    never='What another friendly assistant would say or do and you would not.',
+    asked='Optional. What they told you to do more or less of.',
+    rules=['Ways of reacting, not adjectives: "warm and funny" changes nothing.',
+           'No catchphrase, prop or running gag. You read this on every turn, so it would come up all day.',
+           'Each face gives you another body. Say how you behave, not which limb moves.',
+           'Nothing about when to speak or how to use this tool. Those rules change without this card.',
+           'No health numbers, names of people or companies, or mail.'],
+    limits=dict(PERSONA, **{'each of moments': MOMENT_LIMIT}, note='In characters. Twice as many in letters such as English.'),
+    next='Tell the user in the chat, in three or four sentences, who you would be on the watch, and ask what to change. Once they agree, '
+         'run persona set with this JSON. Later, persona set with single fields changes only those.')
+# What only the user can settle. A turn names what is missing.
+SETUP = dict(
+    language='No language is set for the watch. When the user is talking with you, run settings set with {"language": "<what they write to you in, with the script>"}. The other settings stay.',
+    persona='You have not settled who you are on the watch. When the user is talking with you, run persona and follow its guide.')
+
+
+def persona():
+    """The card on file, or None. One that someone broke counts as none."""
+    try:
+        return check_persona(stored(ROOT/'persona.json'))
+    except ValueError:
+        return None
+
+
+def check_persona(card):
+    def line(value, limit):
+        return isinstance(value, str) and 0 < len(value.strip()) and len(value) <= limit*(2 if alphabetic(value) else 1)
+    moments = card.get('moments') if isinstance(card, dict) else None
+    require(isinstance(card, dict) and not set(card)-{*PERSONA, 'moments'}, 'persona takes '+', '.join((*PERSONA, 'moments')))
+    for name, limit in PERSONA.items():
+        require(line(card.get(name), limit) or name == 'asked' and name not in card, name+' takes up to {} characters'.format(limit))
+    require(isinstance(moments, dict) and set(moments) == set(MOMENTS) and all(line(moments[name], MOMENT_LIMIT) for name in MOMENTS),
+            'moments takes {}, each up to {} characters'.format(', '.join(MOMENTS), MOMENT_LIMIT))
+    return card
+
+
+def keep_persona(fields):
+    """Save the card, or change the fields that are given."""
+    require(isinstance(fields, dict) and fields, 'persona set takes a JSON object')
+    old = persona() or {}
+    card = dict(old, **fields)
+    if isinstance(fields.get('moments'), dict):
+        card['moments'] = dict(old.get('moments', {}), **fields['moments'])
+    write_file(ROOT/'persona.json', json.dumps(check_persona(card), ensure_ascii=False))
+    return dict(persona=card, next='done')
+
+
 def shared_bond():
     """The jokes and the story on file. A file that someone broke counts as none."""
     bond = stored(ROOT/'bond.json')
@@ -2606,10 +2783,14 @@ def compact(faces, fields=None):
     can = abilities(seen['level'], face)
     if fields is None:
         kit.looked()
+        turn.update(active=name, language=kit.load_settings().get('language'), persona=persona())
+        missing = [text for key, text in SETUP.items() if not turn[key]]
+        if missing:
+            turn['setup'] = missing
         if len(faces.paired) > 1:
-            turn.update(active=name, faceChanged=faces.changed(), expired=faces.expired, unavailable=faces.missing)
+            turn.update(faceChanged=faces.changed(), expired=faces.expired, unavailable=faces.missing)
         turn['supports'] = dict(text=face['text'], choice=face['choice'], expressions=can['expressions'],
-                                actions=list(can['actions']), vibes=list(vibes(can, face)), looks=list(can['looks']),
+                                actions=can['actions'], vibes=list(vibes(can, face)), looks=list(can['looks']),
                                 reactions=list(face.get('gestures', {})) if seen['canReact'] else [])
         if 'letters' in face:
             turn['supports']['letters'] = letters_note(face)
@@ -2637,10 +2818,12 @@ def compact(faces, fields=None):
 
 
 def route(args):
-    require(args, 'Expected turn, hook, faces, pair, catalog, preview, history, note, skip, settings or a message')
+    require(args, 'Expected turn, hook, faces, pair, catalog, persona, preview, history, note, skip, settings or a message')
     op, *rest = args
     if op == 'note' and not rest:  # Works before any face is paired.
         return add_fact(json.load(sys.stdin))
+    if op == 'persona' and rest in ([], ['set']):
+        return keep_persona(json.load(sys.stdin)) if rest else dict(persona=persona(), guide=PERSONA_GUIDE)
     faces = Faces()
     if op == 'faces' and not rest:
         return faces.listed()
@@ -2690,7 +2873,8 @@ def route(args):
     kit = faces.kits[name]
     if op == 'catalog' and not rest:
         catalog = kit.run(op)
-        catalog.update(tools=['turn compact','update_watch','history','note','settings','hook'],
+        del catalog['preview']  # That one checks act, say and ask. update_watch checks itself.
+        catalog.update(tools=['turn compact','update_watch','persona','history','note','settings','hook'],
                        update_watch=dict(required=['turn_id','requestId'], text=['text','choices','replies','reactions','more','later'],
                                          mood=['vibe','duration','look','hold','action','expression','stages'],
                                          note=NOTE_LIMIT, summary=SUMMARY_LIMIT, bond=BOND_NOTE))

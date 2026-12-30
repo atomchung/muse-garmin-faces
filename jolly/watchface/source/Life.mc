@@ -675,7 +675,7 @@ class Life {
     var scene=ALONE,beat=0,pause=0;
     var lift=0,small=0;         // of the time: px above the table, and 0 large, 1 on its way, 2 at the top
     var takes=K_STAND,back=K_STAND;   // what it comes up with, and what it goes back to
-    const CARRY=142;            // the digits lie on its hands when it is this far under
+    const CARRY=TABLE-224;      // the digits lie on its hands when it is this far under
     function meet(ticks,node){
         back=THINGS_TO_DO.indexOf(top())>=0?top():(liking!=null && THINGS_TO_DO.indexOf(liking)>=0?liking:K_LEAN);
         takes=WITH_A_THING.indexOf(node)>=0?node:K_STAND;
@@ -687,7 +687,7 @@ class Life {
     }
     function release(){
         forget();notes=0;part=null;saying=0;answer=null;
-        scene=DOWN;beat=0;small=1;lift=170;feeling=E_WOW;look(227,60,8);
+        scene=DOWN;beat=0;small=1;lift=TABLE-196;feeling=E_WOW;look(227,60,8);
     }
     // At once, also when somebody cannot wait.
     function arrive(){while(scene==SEEN || scene==UP || scene==DOWN){turnover();}}
@@ -713,7 +713,7 @@ class Life {
             return;
         }
         // The time comes down, and Jolly gets out of its way.
-        if(beat<4){small=beat==1?1:0;lift=[170,120,46][beat-1];dip=[8.0,84.0,190.0][beat-1];return;}
+        if(beat<4){small=beat==1?1:0;lift=TABLE-[196,246,320][beat-1];dip=[8.0,84.0,190.0][beat-1];return;}
         scene=ALONE;alone=true;small=0;lift=0;dip=230.0;floor=FLOOR.toFloat();ground=FLOOR;
         thump(-9.0);look(null,null,30);amid(back);
     }

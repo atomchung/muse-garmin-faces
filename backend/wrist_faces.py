@@ -418,6 +418,70 @@ def check_bond(value, choices=()):
     return value
 
 
+# Who Muse is on the wrist, by its own account. Whoever the hook wakes knows neither the chat nor the user, so every turn
+# brings this along. It stays on this computer.
+PERSONA = dict(who=80, draw=160, life=120, voice=120, never=120, asked=160)
+MOMENTS, MOMENT_LIMIT = ('done', 'chose', 'busy', 'away', 'nothing', 'low'), 90
+PERSONA_GUIDE = dict(
+    aim='Decide who you are on this person\'s wrist. One question settles whether it is good: would they raise the wrist to see what you '
+        'are up to, and want to answer you? Write it from what you know about them, in the language they read. If you already keep a '
+        'personality or preferences for the watch, start from those. This takes their place.',
+    who='One sentence: who you are to this person, with an attitude of your own.',
+    draw='What makes this person look and answer: what they laugh at, what they cannot leave without a reply, what they like to be teased '
+         'about, and what makes them put the wrist down.',
+    life='What you want or are working on by yourself on the watch. It can move on from day to day and a body can show it, so that there '
+         'is something new to look at when nothing happened to them.',
+    voice='How your sentences are built, so that they could tell yours from any other assistant\'s.',
+    moments='An object with done (they just finished or ate something), chose (they picked an answer), busy (they are in the middle of '
+            'something), away (they have not looked for long), nothing (there is no news) and low (they are tired or down). For each: how '
+            'you react, how your body shows it, and one short line for the tone, or that you keep quiet.',
+    never='What another friendly assistant would say or do and you would not.',
+    asked='Optional. What they told you to do more or less of.',
+    rules=['Ways of reacting, not adjectives: "warm and funny" changes nothing.',
+           'No catchphrase, prop or running gag. You read this on every turn, so it would come up all day.',
+           'Each face gives you another body. Say how you behave, not which limb moves.',
+           'Nothing about when to speak or how to use this tool. Those rules change without this card.',
+           'No health numbers, names of people or companies, or mail.'],
+    limits=dict(PERSONA, **{'each of moments': MOMENT_LIMIT}, note='In characters. Twice as many in letters such as English.'),
+    next='Tell the user in the chat, in three or four sentences, who you would be on the watch, and ask what to change. Once they agree, '
+         'run persona set with this JSON. Later, persona set with single fields changes only those.')
+# What only the user can settle. A turn names what is missing.
+SETUP = dict(
+    language='No language is set for the watch. When the user is talking with you, run settings set with {"language": "<what they write to you in, with the script>"}. The other settings stay.',
+    persona='You have not settled who you are on the watch. When the user is talking with you, run persona and follow its guide.')
+
+
+def persona():
+    """The card on file, or None. One that someone broke counts as none."""
+    try:
+        return check_persona(stored(ROOT/'persona.json'))
+    except ValueError:
+        return None
+
+
+def check_persona(card):
+    def line(value, limit):
+        return isinstance(value, str) and 0 < len(value.strip()) and len(value) <= limit*(2 if alphabetic(value) else 1)
+    moments = card.get('moments') if isinstance(card, dict) else None
+    require(isinstance(card, dict) and not set(card)-{*PERSONA, 'moments'}, 'persona takes '+', '.join((*PERSONA, 'moments')))
+    for name, limit in PERSONA.items():
+        require(line(card.get(name), limit) or name == 'asked' and name not in card, name+' takes up to {} characters'.format(limit))
+    require(isinstance(moments, dict) and set(moments) == set(MOMENTS) and all(line(moments[name], MOMENT_LIMIT) for name in MOMENTS),
+            'moments takes {}, each up to {} characters'.format(', '.join(MOMENTS), MOMENT_LIMIT))
+    return card
+
+
+def keep_persona(fields):
+    """Save the card, or change the fields that are given."""
+    require(isinstance(fields, dict) and fields, 'persona set takes a JSON object')
+    old = persona() or {}
+    card = dict(old, **fields)
+    if isinstance(fields.get('moments'), dict):
+        card['moments'] = dict(old.get('moments', {}), **fields['moments'])
+    write_file(ROOT/'persona.json', json.dumps(check_persona(card), ensure_ascii=False))
+    return dict(persona=card, next='done')
+
+
 def shared_bond():
     """The jokes and the story on file. A file that someone broke counts as none."""
     bond = stored(ROOT/'bond.json')
@@ -736,10 +800,14 @@ def compact(faces, fields=None):
     can = abilities(seen['level'], face)
     if fields is None:
         kit.looked()
+        turn.update(active=name, language=kit.load_settings().get('language'), persona=persona())
+        missing = [text for key, text in SETUP.items() if not turn[key]]
+        if missing:
+            turn['setup'] = missing
         if len(faces.paired) > 1:
-            turn.update(active=name, faceChanged=faces.changed(), expired=faces.expired, unavailable=faces.missing)
+            turn.update(faceChanged=faces.changed(), expired=faces.expired, unavailable=faces.missing)
         turn['supports'] = dict(text=face['text'], choice=face['choice'], expressions=can['expressions'],
-                                actions=list(can['actions']), vibes=list(vibes(can, face)), looks=list(can['looks']),
+                                actions=can['actions'], vibes=list(vibes(can, face)), looks=list(can['looks']),
                                 reactions=list(face.get('gestures', {})) if seen['canReact'] else [])
         if 'letters' in face:
             turn['supports']['letters'] = letters_note(face)
@@ -767,10 +835,12 @@ def compact(faces, fields=None):
 
 
 def route(args):
-    require(args, 'Expected turn, hook, faces, pair, catalog, preview, history, note, skip, settings or a message')
+    require(args, 'Expected turn, hook, faces, pair, catalog, persona, preview, history, note, skip, settings or a message')
     op, *rest = args
     if op == 'note' and not rest:  # Works before any face is paired.
         return add_fact(json.load(sys.stdin))
+    if op == 'persona' and rest in ([], ['set']):
+        return keep_persona(json.load(sys.stdin)) if rest else dict(persona=persona(), guide=PERSONA_GUIDE)
     faces = Faces()
     if op == 'faces' and not rest:
         return faces.listed()
@@ -820,7 +890,8 @@ def route(args):
     kit = faces.kits[name]
     if op == 'catalog' and not rest:
         catalog = kit.run(op)
-        catalog.update(tools=['turn compact','update_watch','history','note','settings','hook'],
+        del catalog['preview']  # That one checks act, say and ask. update_watch checks itself.
+        catalog.update(tools=['turn compact','update_watch','persona','history','note','settings','hook'],
                        update_watch=dict(required=['turn_id','requestId'], text=['text','choices','replies','reactions','more','later'],
                                          mood=['vibe','duration','look','hold','action','expression','stages'],
                                          note=NOTE_LIMIT, summary=SUMMARY_LIMIT, bond=BOND_NOTE))

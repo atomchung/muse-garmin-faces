@@ -52,9 +52,9 @@ const MIRROR=27;
 const MIRROR_LEFT=[2,76,131,208,284,362,436,512,589,663,736];
 const SPREAD=4;
 const RAISED=7;
-const FLOOR=362;
-const TABLE=366;
-const CLOSE_FLOOR=462;
+const FLOOR=349;
+const TABLE=353;
+const CLOSE_FLOOR=449;
 // The left and the right mitten over the edge of the digits, from the spot where Jolly stands.
 const GRIP_AT=[[-82,-128],[38,-128]];
 const PART=24;
