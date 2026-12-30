@@ -54,3 +54,9 @@ install the file of another one.
 
 [SHA256SUMS.txt](https://github.com/atomchung/muse-garmin-faces/releases/latest/download/SHA256SUMS.txt) has the
 checksum of every file.
+
+## Jolly on a Forerunner 570 (47 mm)
+
+The [v0.4.0 release](https://github.com/atomchung/muse-garmin-faces/releases/tag/v0.4.0) file `JOLLY-fr57047mm.prg` (Jolly 0.11.3) worked on the watch after installation from a Mac. Use the table above for current downloads.
+
+In this test, Chrome connected over WebUSB and read the watch model and the `GARMIN/APPS` directory. Chrome listed the watch as an unknown Garmin International device. The transfer used Node.js with the same MTP code. The file read back from the watch matched the release byte for byte. A browser-only transfer and a round trip with Muse were not verified in this test.
